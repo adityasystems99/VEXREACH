@@ -44,6 +44,21 @@ For detailed architecture documentation, see:
 
 ---
 
+## Private Relay Subsystem (Rust Privacy Overlay)
+
+The repository also houses the **VEXREACH Private Relay** platform in [`private-relay/`](private-relay/README.md) — a 3-hop privacy-preserving relay overlay built entirely in Rust:
+- **3-Hop Noise Protocol Overlay:** `Client → Entry → Middle → Exit → Destination` with `Noise_NK` onion encryption and `Noise_IK` persistent link sessions.
+- **Supply-Chain & License Assurance:** 100% dependency policy compliance verified via `cargo deny` and `cargo audit`.
+- **Hardened Deployment:** Kubernetes Kustomize manifests with PodDisruptionBudgets, hop-locked NetworkPolicies, and Prometheus alerting rules.
+- **LLM Operational Intelligence:** Out-of-band advisory observability assistant (`crates/intelligence`) with strict data sanitization and zero-authority boundaries.
+
+For complete documentation, see:
+- [Private Relay Overview & Architecture](private-relay/README.md)
+- [Phase 2 Production Validation Closeout Report](private-relay/docs/PHASE2_VALIDATION_CLOSEOUT_REPORT.md)
+- [Protocol Specification](private-relay/PROTOCOL_SPEC.md)
+
+---
+
 ## Quickstart
 
 ### Prerequisites

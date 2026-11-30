@@ -39,7 +39,7 @@ Private Relay is an engineering research project demonstrating how a fixed 3-hop
 - **Auditable** — all cryptographic logic lives in clearly scoped crates
 - **Observable** — zero-PII Prometheus metrics and Grafana dashboards
 - **Deployable** — Docker Compose (5-container topology) and Kubernetes (Kustomize + Calico)
-- **Testable** — 83 Rust unit & integration tests, 2 M+ fuzz executions, 30-min soak test, Docker Compose E2E
+- **Testable** — 84 Rust unit & integration tests, 2 M+ fuzz executions, 30-min soak test, Docker Compose E2E
 
 ---
 
@@ -390,6 +390,7 @@ See [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the full issues log.
 | [docs/LLM_INTELLIGENCE_ARCHITECTURE.md](./docs/LLM_INTELLIGENCE_ARCHITECTURE.md) | Out-of-band LLM observability copilot architecture |
 | [docs/LLM_SECURITY_BOUNDARIES.md](./docs/LLM_SECURITY_BOUNDARIES.md) | Threat model and 10 non-negotiable AI security boundaries |
 | [docs/PRODUCTION_ENGINEERING_FINAL_REPORT.md](./docs/PRODUCTION_ENGINEERING_FINAL_REPORT.md) | Master production engineering closeout report |
+| [docs/PHASE2_VALIDATION_CLOSEOUT_REPORT.md](./docs/PHASE2_VALIDATION_CLOSEOUT_REPORT.md) | Phase 2 production validation, supply-chain audit, and observability hardening |
 
 ### v1.0 RC Documents (this sprint)
 
@@ -449,4 +450,4 @@ See [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the full issues log.
 
 ---
 
-*VEXREACH Private Relay v1.0 Release Candidate | Branch: `master` | Commit: `0021931`*
+*VEXREACH Private Relay v1.0 Release Candidate | Branch: `master` | Commit: `4481205`*
