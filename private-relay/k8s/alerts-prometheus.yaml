@@ -23,7 +23,7 @@ data:
               description: "Relay target {{ $labels.job }} on {{ $labels.instance }} has been unreachable for > 1 minute."
 
           - alert: RelayHighErrorRate
-            expr: rate(relay_errors_total[5m]) / (rate(relay_requests_total[5m]) + 0.001) > 0.05
+            expr: rate(private_relay_requests_failed_total[5m]) / (rate(private_relay_requests_total[5m]) + 0.001) > 0.05
             for: 2m
             labels:
               severity: warning
@@ -33,7 +33,7 @@ data:
               description: "Errors exceed 5% of total request throughput over a 5-minute evaluation window."
 
           - alert: RelayRekeyStalled
-            expr: rate(relay_requests_total[10m]) > 10 and rate(relay_rekey_total[10m]) == 0
+            expr: rate(private_relay_requests_total[10m]) > 10 and rate(private_relay_link_rekeys_total[10m]) == 0
             for: 5m
             labels:
               severity: high
@@ -43,7 +43,7 @@ data:
               description: "No Noise link rekeying observed in 10 minutes while traffic rate exceeds 10 req/s."
 
           - alert: RelayHighLatencyP99
-            expr: relay_latency_seconds{quantile="0.99"} > 0.350
+            expr: histogram_quantile(0.99, sum(rate(private_relay_request_duration_seconds_bucket[5m])) by (le, role, node)) > 0.350
             for: 3m
             labels:
               severity: warning
@@ -53,7 +53,7 @@ data:
               description: "P99 circuit completion latency exceeds 350ms for over 3 minutes."
 
           - alert: RelayCircuitLimitApproaching
-            expr: relay_active_circuits > 800
+            expr: private_relay_active_circuits > 800
             for: 2m
             labels:
               severity: warning

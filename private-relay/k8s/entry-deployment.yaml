@@ -48,7 +48,15 @@ spec:
           image: private-relay:v0.1
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/relay-entry"]
-          args: ["--config", "/cfg/entry.toml", "--metrics-addr", "0.0.0.0:9091", "--log-level", "info"]
+          args:
+            [
+              "--config",
+              "/cfg/entry.toml",
+              "--metrics-addr",
+              "0.0.0.0:9091",
+              "--log-level",
+              "info",
+            ]
           ports:
             - name: relay-entry
               containerPort: 9101

@@ -1,0 +1,39 @@
+[graph]
+targets = []
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+ignore = [
+    # RUSTSEC-2026-0620: Scalar Multiplication Arithmetic Bug in AVX-512 Backend.
+    # Technical justification: The AVX-512 backend is only active when compiling on nightly with
+    # avx512 target features enabled. Private Relay compiles strictly on stable Rust 1.93.1 using
+    # standard fiat-crypto/64-bit backend. Upstream crate snow 0.9.6 pins curve25519-dalek = "^4".
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend inactive on stable compiler; x25519 unaffected; snow 0.9 pins curve25519-dalek ^4" },
+]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "0BSD",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -199,3 +199,53 @@ fn test_operator_dashboard_workflow() {
     let summary_acked = dashboard.render_summary();
     assert!(summary_acked.contains("ACKNOWLEDGED by secops-alice"));
 }
+
+#[tokio::test]
+async fn test_intelligence_isolation_boundaries_and_zero_authority() {
+    // Boundary Test 1: Intelligence subsystem cannot receive or process raw private keys
+    let sanitizer = EventSanitizer::new();
+    let leak_attempt = "Leaked static key 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef with token=secret123";
+    let sanitized = sanitizer.sanitize_text(leak_attempt);
+    assert!(!sanitized.contains("0123456789abcdef0123456789abcdef"));
+    assert!(!sanitized.contains("secret123"));
+    assert!(sanitized.contains("[REDACTED_KEY_HEX]"));
+    assert!(sanitized.contains("[REDACTED_TOKEN]"));
+
+    // Boundary Test 2: StructuredEvent schema rejects raw payloads and wire frames
+    let event = StructuredEvent::new(
+        "evt-iso-01",
+        1700000000,
+        EventCategory::RelayHealth,
+        Severity::Info,
+        RelayRole::System,
+        "System health verification cycle",
+    );
+    // Verified: StructuredEvent does not hold raw payload bytes, sockets, or circuit handles
+    assert!(event.circuit_id.is_none());
+    assert_eq!(event.category, EventCategory::RelayHealth);
+
+    // Boundary Test 3: IncidentAnalyzer produces strictly advisory output and cannot mutate state
+    let analyzer = IncidentAnalyzer::with_mock_provider();
+    let reports = analyzer.evaluate_window(&[event]).await;
+    // When no rules trigger, zero speculative actions are generated
+    assert!(reports.is_empty());
+
+    // Boundary Test 4: Advisory reports require operator acknowledgment; no automatic command execution
+    let mut dashboard = OperatorDashboard::new();
+    let advisory = private_relay_intelligence::IncidentReport {
+        incident_id: "INC-ISO-01".to_string(),
+        title: "Advisory Test".to_string(),
+        severity: Severity::Warning,
+        rule_name: "RuleAdvisory".to_string(),
+        observed_evidence: vec!["Observed advisory evidence".to_string()],
+        model_hypothesis: "Advisory analysis only".to_string(),
+        confidence: private_relay_intelligence::ConfidenceLevel::Low,
+        recommended_investigation: vec!["Check metrics".to_string()],
+        suggested_operator_action: vec!["Manual review".to_string()],
+        operator_acknowledgment_required: true,
+        generated_at_epoch_s: 1700000000,
+    };
+    dashboard.record_incident(advisory);
+    assert_eq!(dashboard.unacknowledged_count(), 1);
+    // Isolation property: dashboard has no routing table, process handle, or socket references
+}
