@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-alerts
+  namespace: private-relay
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: alert-rules
+    app.kubernetes.io/part-of: private-relay
+data:
+  relay_alerts.yml: |
+    groups:
+      - name: private-relay-alerts
+        rules:
+          - alert: RelayInstanceDown
+            expr: up{job=~"private-relay-.*"} == 0
+            for: 1m
+            labels:
+              severity: critical
+              tier: platform
+            annotations:
+              summary: "Private Relay instance {{ $labels.instance }} is down"
+              description: "Relay target {{ $labels.job }} on {{ $labels.instance }} has been unreachable for > 1 minute."
+
+          - alert: RelayHighErrorRate
+            expr: rate(relay_errors_total[5m]) / (rate(relay_requests_total[5m]) + 0.001) > 0.05
+            for: 2m
+            labels:
+              severity: warning
+              tier: traffic
+            annotations:
+              summary: "Elevated error rate detected on {{ $labels.job }}"
+              description: "Errors exceed 5% of total request throughput over a 5-minute evaluation window."
+
+          - alert: RelayRekeyStalled
+            expr: rate(relay_requests_total[10m]) > 10 and rate(relay_rekey_total[10m]) == 0
+            for: 5m
+            labels:
+              severity: high
+              tier: crypto
+            annotations:
+              summary: "Link rekeying stalled on {{ $labels.job }} despite active traffic"
+              description: "No Noise link rekeying observed in 10 minutes while traffic rate exceeds 10 req/s."
+
+          - alert: RelayHighLatencyP99
+            expr: relay_latency_seconds{quantile="0.99"} > 0.350
+            for: 3m
+            labels:
+              severity: warning
+              tier: latency
+            annotations:
+              summary: "High P99 latency on {{ $labels.job }}"
+              description: "P99 circuit completion latency exceeds 350ms for over 3 minutes."
+
+          - alert: RelayCircuitLimitApproaching
+            expr: relay_active_circuits > 800
+            for: 2m
+            labels:
+              severity: warning
+              tier: capacity
+            annotations:
+              summary: "Circuit table capacity approaching limit on {{ $labels.job }}"
+              description: "Active circuits exceed 800 (capacity ceiling: 1024 circuits per relay)."

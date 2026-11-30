@@ -1,0 +1,59 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: private-relay-entry-pdb
+  namespace: private-relay
+  labels:
+    app.kubernetes.io/name: private-relay
+    app.kubernetes.io/component: entry
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: private-relay
+      app.kubernetes.io/component: entry
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: private-relay-middle-pdb
+  namespace: private-relay
+  labels:
+    app.kubernetes.io/name: private-relay
+    app.kubernetes.io/component: middle
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: private-relay
+      app.kubernetes.io/component: middle
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: private-relay-exit-pdb
+  namespace: private-relay
+  labels:
+    app.kubernetes.io/name: private-relay
+    app.kubernetes.io/component: exit
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: private-relay
+      app.kubernetes.io/component: exit
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: private-relay-prometheus-pdb
+  namespace: private-relay
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: prometheus
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+      app.kubernetes.io/component: prometheus

@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: private-relay
 resources:
   - namespace.yaml
+  - service-accounts.yaml
+  - pod-disruption-budgets.yaml
   - configmaps.yaml
   - keygen-job.yaml
   - destination-deployment.yaml
@@ -15,5 +17,6 @@ resources:
   - entry-service.yaml
   - client-job.yaml
   - network-policy.yaml
+  - alerts-prometheus.yaml
   - observability-prometheus.yaml
   - observability-grafana.yaml

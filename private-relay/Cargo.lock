@@ -379,6 +379,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "private-relay-intelligence"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tokio",
+ "toml",
+ "tracing",
+]
+
+[[package]]
 name = "private-relay-network"
 version = "0.1.0"
 dependencies = [

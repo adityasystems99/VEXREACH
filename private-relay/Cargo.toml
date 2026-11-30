@@ -7,6 +7,7 @@ members = [
     "crates/relay",
     "crates/client",
     "crates/cli",
+    "crates/intelligence",
 ]
 exclude = ["fuzz"]
 
@@ -23,6 +24,7 @@ private-relay-network = { path = "crates/network" }
 private-relay-relay = { path = "crates/relay" }
 private-relay-client = { path = "crates/client" }
 private-relay-cli = { path = "crates/cli" }
+private-relay-intelligence = { path = "crates/intelligence" }
 snow = "0.9"
 chacha20poly1305 = "0.10"
 hkdf = "0.12"

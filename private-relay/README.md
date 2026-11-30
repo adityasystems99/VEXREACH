@@ -39,7 +39,7 @@ Private Relay is an engineering research project demonstrating how a fixed 3-hop
 - **Auditable** — all cryptographic logic lives in clearly scoped crates
 - **Observable** — zero-PII Prometheus metrics and Grafana dashboards
 - **Deployable** — Docker Compose (5-container topology) and Kubernetes (Kustomize + Calico)
-- **Testable** — 72 Rust unit tests, 2 M+ fuzz executions, 30-min soak test, Docker Compose E2E
+- **Testable** — 83 Rust unit & integration tests, 2 M+ fuzz executions, 30-min soak test, Docker Compose E2E
 
 ---
 
@@ -140,7 +140,9 @@ private-relay/
 │   ├── crypto/        # HopSession, LinkSession, ZeroizingCryptoResolver, HKDF
 │   ├── network/       # TcpTransport, FrameCodec, connection management
 │   ├── relay/         # relay-entry, relay-middle, relay-exit binaries + engine
-│   └── cli/           # relay-keygen, demo-dest, soak harness, examples
+│   ├── client/        # Onion circuit client implementation
+│   ├── cli/           # relay-keygen, demo-dest, soak harness, examples
+│   └── intelligence/  # LLM observability assistant, privacy redaction, incident correlation
 ├── demo/
 │   ├── run-docker-demo.ps1   # Docker Compose E2E demo (Windows PowerShell)
 │   ├── run-demo.ps1          # Local binary demo (Windows)
@@ -148,7 +150,10 @@ private-relay/
 ├── k8s/                      # Kubernetes Kustomize manifests
 │   ├── kustomization.yaml
 │   ├── namespace.yaml
+│   ├── service-accounts.yaml     # Dedicated least-privilege ServiceAccounts
+│   ├── pod-disruption-budgets.yaml # High-availability eviction protection (PDBs)
 │   ├── network-policy.yaml   # Calico NetworkPolicy (hop-chain enforcement)
+│   ├── alerts-prometheus.yaml    # Active Prometheus alerting rules ConfigMap
 │   ├── observability-prometheus.yaml
 │   ├── observability-grafana.yaml
 │   ├── *-deployment.yaml     # entry, middle, exit Deployments
@@ -375,6 +380,16 @@ See [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the full issues log.
 ---
 
 ## Documentation Index
+
+### Production Engineering Deliverables
+
+| Document | Purpose |
+|----------|---------|
+| [docs/PRODUCTION_READINESS_GAP_ASSESSMENT.md](./docs/PRODUCTION_READINESS_GAP_ASSESSMENT.md) | Baseline gap assessment across K8s, LLM, and security pillars |
+| [docs/KUBERNETES_PRODUCTION_ENGINEERING_REPORT.md](./docs/KUBERNETES_PRODUCTION_ENGINEERING_REPORT.md) | Stateful circuit architecture, PDBs, SA, and Prometheus alerts |
+| [docs/LLM_INTELLIGENCE_ARCHITECTURE.md](./docs/LLM_INTELLIGENCE_ARCHITECTURE.md) | Out-of-band LLM observability copilot architecture |
+| [docs/LLM_SECURITY_BOUNDARIES.md](./docs/LLM_SECURITY_BOUNDARIES.md) | Threat model and 10 non-negotiable AI security boundaries |
+| [docs/PRODUCTION_ENGINEERING_FINAL_REPORT.md](./docs/PRODUCTION_ENGINEERING_FINAL_REPORT.md) | Master production engineering closeout report |
 
 ### v1.0 RC Documents (this sprint)
 
