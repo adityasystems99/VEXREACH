@@ -2,12 +2,22 @@
 
 **Project:** VEXREACH Private Relay  
 **Version:** v1.0 Release Candidate  
-**Branch:** `master` | **Commit:** `0021931`  
-**Date:** 2026-11-29  
+**Branch:** `master`  
+**v0.3 Milestone Commit (full SHA):** `002193164feba86000d0673d954b2edbb55c9330`  
+**v1.0 RC Documentation Commit (full SHA):** `cba2a2f942eadb2fea8401b17bc1b8e97a8c46c4`  
+**Date:** 2026-11-29 (clean-room validation: 2026-11-30)  
 **Rustc:** `1.93.1 (01f6ddf75 2026-02-11)` | **Cargo:** `1.93.1`
 
 > [!WARNING]
-> This project is an **unaudited research prototype**. It has not been externally audited, does not defeat global traffic correlation, and must not be deployed for production privacy guarantees. All claims below are strictly `VERIFIED`, `VERIFIED OFFLINE`, `NOT VERIFIED`, or `BLOCKED`.
+> This project is an **unaudited research prototype**. It has not been externally audited, does not defeat global traffic correlation, and must not be deployed for production privacy guarantees. All claims below are strictly `VERIFIED`, `VERIFIED OFFLINE`, `HISTORICAL EVIDENCE`, `NOT VERIFIED`, or `BLOCKED`.
+
+> [!NOTE]
+> **Evidence classification key:**
+> - **VERIFIED** — freshly executed and passed in the current environment (2026-11-30 clean-room validation).
+> - **VERIFIED OFFLINE** — freshly executed successfully without external network or live infrastructure.
+> - **HISTORICAL EVIDENCE** — result from a prior sprint run; not independently re-executed in the clean-room validation.
+> - **NOT VERIFIED** — no sufficient current evidence exists.
+> - **BLOCKED** — attempted or required but prevented by an identified environmental or dependency limitation.
 
 ---
 
@@ -79,156 +89,189 @@ Full wire format: [`docs/architecture/PROTOCOL_SPECIFICATION.md`](./architecture
 | Replay protection | Monotonic nonce enforcement; replayed nonces dropped | ✅ VERIFIED OFFLINE |
 | SSRF enforcement | RFC1918 + loopback + link-local + metadata denied post-DNS | ✅ VERIFIED |
 | Log redaction | `[REDACTED]` for all IP/URL/key fields | ✅ VERIFIED |
-| Container hardening | `readOnlyRootFilesystem`, `drop: ["ALL"]`, UID 10001, `seccompProfile: RuntimeDefault` | ✅ VERIFIED |
-| NetworkPolicy | Calico enforces directed hop-chain; 15/15 probes | ✅ VERIFIED |
-| No Docker socket in containers | Verified in all Compose + K8s manifests | ✅ VERIFIED |
+| Container hardening | `readOnlyRootFilesystem`, `drop: ["ALL"]`, UID 10001, `seccompProfile: RuntimeDefault` | ✅ VERIFIED OFFLINE |
+| NetworkPolicy | Calico enforces directed hop-chain | HISTORICAL EVIDENCE (v0.3 — 15/15 probes) |
+| No Docker socket in containers | Verified in all Compose + K8s manifests | ✅ VERIFIED OFFLINE |
 | Config size guard | 512 KiB TOML limit enforced | ✅ VERIFIED OFFLINE |
 
 ---
 
 ## 5. Test Results
 
-### 5.1 Rust Checks (this sprint)
+### 5.1 Rust Checks (clean-room validation — 2026-11-30)
 
-| Check | Result |
-|-------|--------|
-| `cargo fmt --all -- --check` | ✅ PASS (exit 0) |
-| `cargo clippy --offline --workspace --all-targets -- -D warnings` | ✅ PASS (0 warnings) |
-| `cargo test --offline --workspace` | ✅ PASS (all suites, 0 failures) |
-| `cargo check --offline --locked --bins` | ✅ PASS |
+| Check | Result | Exit Code |
+|-------|--------|-----------|
+| `cargo fmt --all -- --check` | ✅ PASS | 0 |
+| `cargo clippy --offline --workspace --all-targets -- -D warnings` | ✅ PASS (0 warnings) | 0 |
+| `cargo test --offline --workspace` | ✅ PASS — 72 tests, 0 failures | 0 |
+| `cargo check --offline --locked --bins` | ✅ PASS | 0 |
+| `cargo build --release --locked` | In progress at validation time — see clean-room report | — |
 
-### 5.2 Integration Tests
+### 5.2 Rust Test Count — Reconciled
+
+**Fresh test count (clean-room, 2026-11-30): 72 individual test cases, 0 failures.**
+
+The historical claim of "72 tests" in KNOWN_ISSUES.md is confirmed accurate. A prior session checklist breakdown listed ~42 tests from an incomplete suite enumeration; that breakdown was incomplete, not the total. The definitive count is obtained from the fresh `cargo test` output.
+
+| Test suite | Individual tests | Result |
+|-----------|-----------------|--------|
+| `cli` integration (inc. multi-process E2E) | 5 | ✅ |
+| `fuzz_http` | 1 | ✅ |
+| `e2e_relay` integration | 11 | ✅ |
+| `multireplica_prototype` | 1 | ✅ |
+| `resilience` integration | 6 | ✅ |
+| `crypto_tests` | 6 | ✅ |
+| `crypto_invariant_fuzz` | 2 | ✅ |
+| `key_lifecycle_tests` | 3 | ✅ |
+| `rekey_stress` | 1 | ✅ |
+| `fuzz_config_tests` | 2 | ✅ |
+| `network_tests` | 7 | ✅ |
+| `tcp_rekey_tests` | 2 | ✅ |
+| `protocol_adversarial` | 5 | ✅ |
+| `protocol_tests` integration | 10 | ✅ |
+| `engine::tests` | 1 | ✅ |
+| `metrics_endpoint` | 1 | ✅ |
+| `relay_integration` | 8 | ✅ |
+| **Total** | **72** | **0 failures** |
+
+### 5.3 Integration Tests
 
 | Test | Scenarios | Result |
 |------|-----------|--------|
-| Docker Compose E2E | 10 scenarios (success, timeout, SSRF, oversized, concurrent) | ✅ 10/10 PASS |
-| Docker Compose 11-scenario (failure injection) | Fail-closed × 4, restart × 3, Prometheus post-injection | ✅ 11/11 PASS |
-| Kubernetes in-cluster traffic | 12 multi-hop traffic tests | ✅ 12/12 PASS |
-| Calico NetworkPolicy probes | 15 live probe tests | ✅ 15/15 PASS |
-| Pod-kill recovery | 3 pod-kill events | ✅ ≤5.34 s recovery |
+| Docker Compose E2E (`demo/run-docker-demo.ps1`) | 10 scenarios | HISTORICAL EVIDENCE (v0.3) |
+| Docker Compose failure injection | 11 scenarios | HISTORICAL EVIDENCE (v0.3) |
+| Kubernetes in-cluster traffic | 12 multi-hop traffic tests | HISTORICAL EVIDENCE (v0.3) |
+| Calico NetworkPolicy probes | 15 live probe tests | HISTORICAL EVIDENCE (v0.3) |
+| Pod-kill recovery | 3 pod-kill events | HISTORICAL EVIDENCE (v0.3) |
 
-### 5.3 Reliability Soak (v0.3)
-
-| Metric | Value |
-|--------|-------|
-| Duration | 5,477 s (≈91 min) |
-| Total OK requests | 50,544 |
-| Auth failures | 0 |
-| Circuit leaks | 0 |
-| Total rekeys | 128,110 |
-| Latency p50 | 7.47 ms |
-| Peak memory | ~23 MiB |
-| Unexpected errors | 4 (external — K8s pod-kill events) |
-
-**Classification:** ✅ VERIFIED — 4 errors are external; no protocol defects.
-
-### 5.4 Fuzzing (v0.3)
-
-| Metric | Value |
-|--------|-------|
-| Total fuzz executions | 2,000,048 |
-| Failures | 0 |
-| Seeds covered | Config, HTTP, adversarial protocol, edge-case |
-| Classification | ✅ VERIFIED OFFLINE |
+> [!NOTE]
+> Docker and Kubernetes live integration tests are not re-executed in the clean-room validation environment (Docker engine unavailable; K8s kubeconfig permission error). Historical evidence from v0.3 sprint is preserved as `HISTORICAL EVIDENCE`.
 
 ---
 
-## 6. Docker & Kubernetes Outcomes
+## 6. Soak Test Evidence — Reconciled
 
-| Item | Outcome |
-|------|---------|
-| Docker multi-stage build | Builder (Rust toolchain) separated from runtime (Debian slim) | ✅ |
-| Docker binary stripping | Release binaries stripped before COPY into runtime stage | ✅ |
-| Docker Compose 5-container topology | entry, middle, exit, demo-dest, relay-client on private bridge | ✅ |
-| K8s Namespace isolation | `private-relay` namespace enforced | ✅ |
-| K8s Deployments (Recreate) | Single replica per hop; no shared state across replicas | ✅ |
-| K8s Secrets as projected volumes | No environment-variable secret injection | ✅ |
-| K8s Prometheus scraping | Active scrape targets; all green | ✅ |
-| K8s Grafana dashboards | 10 panels deployed and verified | ✅ |
+> [!IMPORTANT]
+> **The v0.3 soak run described in `docs/V03_EXTENDED_RELIABILITY_REPORT.md` is NOT an independently isolated, clean 30-minute soak.**
+>
+> Actual run characteristics:
+> - Nominal target duration: **1,800 seconds**
+> - Actual elapsed wall-clock time: **5,477 seconds** (extended by concurrent test suite load)
+> - Unexpected errors at final tick: **4** (attributed in the historical report to K8s pod-kill events from Track 5's concurrent failure-injection suite)
+> - Connection drops at final tick: **4**
+> - Concurrent activity: `cli_tests::multi_process_os_three_hop_demo_and_failure_scenarios` (~871 s) and K8s `kubectl delete pod` commands overlapped with the soak binary
+>
+> The attribution of the 4 unexpected errors to external K8s pod-kill events is the **historical report's interpretation**. It is plausible given the timing (elapsed_s=5476.8, final tick only), but it is not conclusive proof that no protocol defects caused them.
+>
+> A separate clean, isolated 1,800-second soak with no concurrent failure injection is **NOT VERIFIED** — it was not performed as part of the v1.0 RC sprint or the clean-room validation.
+
+| Metric | Value | Classification |
+|--------|-------|----------------|
+| Nominal target duration | 1,800 s | HISTORICAL EVIDENCE |
+| Actual elapsed time | 5,477 s | HISTORICAL EVIDENCE |
+| OK requests (at tick 600 s) | 45,537 | HISTORICAL EVIDENCE |
+| OK requests (final) | 50,544 | HISTORICAL EVIDENCE |
+| Auth failures | 0 | HISTORICAL EVIDENCE |
+| Unexpected errors (final tick) | 4 | HISTORICAL EVIDENCE |
+| Connection drops (final tick) | 4 | HISTORICAL EVIDENCE |
+| Rekeys (total) | 128,109 | HISTORICAL EVIDENCE |
+| Peak memory | ~23.5 MiB | HISTORICAL EVIDENCE |
+| Clean isolated 1,800 s soak | — | ❌ NOT VERIFIED |
 
 ---
 
-## 7. Supply Chain Security
+## 7. Docker & Kubernetes Outcomes
 
-| Item | Outcome |
-|------|---------|
-| Cargo.lock packages | 81 total; all pinned |
-| Duplicate crates at runtime | 0 |
-| SPDX license compliance | 100% permissive (MIT / Apache-2.0 / ISC) |
-| Embedded private keys in repo | 0 found by `git grep` |
-| `cargo audit` (online CVE scan) | ❌ BLOCKED — offline environment |
-| `cargo deny` | ❌ BLOCKED — offline environment |
-| Debian runtime package inventory | 88 packages documented |
+| Item | Outcome | Evidence Type |
+|------|---------|--------------|
+| Docker multi-stage build | Builder separated from runtime | HISTORICAL EVIDENCE |
+| Docker binary stripping | Release binaries stripped | HISTORICAL EVIDENCE |
+| Docker Compose 5-container topology | entry, middle, exit, demo-dest, relay-client | HISTORICAL EVIDENCE |
+| K8s Namespace isolation | `private-relay` namespace enforced | VERIFIED OFFLINE (manifest) |
+| K8s Deployments (Recreate, replicas:1) | Single replica per hop | VERIFIED OFFLINE (manifest) |
+| K8s Secrets as projected volumes | No env-var secret injection | VERIFIED OFFLINE (manifest) |
+| K8s Prometheus scraping | Active scrape targets | HISTORICAL EVIDENCE |
+| K8s Grafana dashboards | 10 panels deployed | HISTORICAL EVIDENCE |
+| Docker engine available (clean-room) | Engine not running | ❌ BLOCKED |
+| K8s cluster available (clean-room) | kubeconfig permission error | ❌ BLOCKED |
 
 ---
 
-## 8. Documentation Deliverables
+## 8. Supply Chain Security
+
+| Item | Outcome | Evidence |
+|------|---------|---------|
+| Cargo.lock packages | 81 total; all pinned | VERIFIED OFFLINE |
+| Duplicate crates at runtime | 0 | HISTORICAL EVIDENCE |
+| SPDX license compliance | 100% permissive (MIT / Apache-2.0 / ISC) | HISTORICAL EVIDENCE |
+| Embedded private keys in repo | 0 found | VERIFIED |
+| `cargo audit` (online CVE scan) | ❌ BLOCKED — offline sandbox | BLOCKED |
+| `cargo deny` | ❌ BLOCKED — offline sandbox | BLOCKED |
+| Debian runtime package inventory | 88 packages documented | HISTORICAL EVIDENCE |
+| No Docker socket in application containers | Confirmed in all manifests | VERIFIED OFFLINE |
+
+---
+
+## 9. Documentation Deliverables
 
 | Document | Purpose | Status |
 |----------|---------|--------|
-| [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./architecture/SYSTEM_ARCHITECTURE.md) | Full architecture + 5 Mermaid diagrams | ✅ CREATED |
-| [`docs/architecture/PROTOCOL_SPECIFICATION.md`](./architecture/PROTOCOL_SPECIFICATION.md) | Wire format values from source | ✅ CREATED |
-| [`docs/architecture/THREAT_MODEL.md`](./architecture/THREAT_MODEL.md) | 10-threat matrix with status | ✅ CREATED |
-| [`docs/architecture/SECURITY_ASSUMPTIONS.md`](./architecture/SECURITY_ASSUMPTIONS.md) | Full assumption inventory | ✅ CREATED |
-| [`README.md`](../README.md) | Expanded — 13 sections, architecture diagram, all features | ✅ UPDATED |
-| [`scripts/demo_v1.ps1`](../scripts/demo_v1.ps1) | 7-step automated demo script | ✅ CREATED |
-| [`docs/V1_RELEASE_CHECKLIST.md`](./V1_RELEASE_CHECKLIST.md) | RC verification checklist | ✅ CREATED |
+| [`docs/architecture/SYSTEM_ARCHITECTURE.md`](./architecture/SYSTEM_ARCHITECTURE.md) | Full architecture + 5 Mermaid diagrams | ✅ CREATED (v1.0 RC sprint) |
+| [`docs/architecture/PROTOCOL_SPECIFICATION.md`](./architecture/PROTOCOL_SPECIFICATION.md) | Wire format values from source | ✅ CREATED (v1.0 RC sprint) |
+| [`docs/architecture/THREAT_MODEL.md`](./architecture/THREAT_MODEL.md) | 10-threat matrix with status | ✅ CREATED (v1.0 RC sprint) |
+| [`docs/architecture/SECURITY_ASSUMPTIONS.md`](./architecture/SECURITY_ASSUMPTIONS.md) | Full assumption inventory | ✅ CREATED (v1.0 RC sprint) |
+| [`README.md`](../README.md) | Expanded — 13 sections, architecture diagram | ✅ UPDATED (v1.0 RC sprint) |
+| [`scripts/demo_v1.ps1`](../scripts/demo_v1.ps1) | Automated end-to-end demo script | ✅ CREATED (v1.0 RC sprint) |
+| [`docs/V1_RELEASE_CHECKLIST.md`](./V1_RELEASE_CHECKLIST.md) | RC verification checklist | ✅ CREATED AND CORRECTED |
+| [`docs/V1_RELEASE_CANDIDATE_REPORT.md`](./V1_RELEASE_CANDIDATE_REPORT.md) | Consolidated RC report (this file) | ✅ CORRECTED (clean-room validation) |
+| [`docs/V1_CLEAN_ROOM_VALIDATION_REPORT.md`](./V1_CLEAN_ROOM_VALIDATION_REPORT.md) | Independent clean-room validation | ✅ CREATED (clean-room validation) |
 
 ---
 
-## 9. Demo Instructions
+## 10. Demo Script — Reconciled
 
-```powershell
-cd private-relay
+**Script:** `scripts/demo_v1.ps1`
 
-# Automated end-to-end demo (Docker Compose)
-.\scripts\demo_v1.ps1
+The script implements **3 scenarios**, not 4 as the header comment suggests:
 
-# Or use the existing demo script directly
-.\demo\run-docker-demo.ps1
+| Scenario | Implemented | Notes |
+|----------|------------|-------|
+| A — Successful 3-hop relay request | ✅ Yes | Via `docker compose run --rm relay-client` |
+| Log token verification (no PII) | ✅ Yes | Grep for password/secret/key patterns |
+| B — Prometheus metrics endpoint | ✅ Yes | `Invoke-WebRequest http://localhost:9091/metrics` (graceful skip if unreachable) |
+| C — Graceful SIGTERM shutdown | ✅ Yes | `docker compose stop relay-entry` + state check |
+| Optional Rust unit tests | ✅ Yes | `cargo test --offline --workspace` (optional step 7) |
+| Timeout rejection | ❌ Not implemented | No explicit timeout scenario in script |
+| SSRF rejection | ❌ Not implemented | No explicit SSRF scenario in script |
+| Oversized payload rejection | ❌ Not implemented | No explicit oversized payload scenario in script |
+| Cleanup | ✅ Yes | `docker compose down --remove-orphans` on exit |
 
-# Or local binary demo
-.\demo\run-demo.ps1 -AutoStartStop
-```
+> [!NOTE]
+> SSRF rejection, timeout rejection, and oversized-payload rejection are verified by the Rust unit tests (`e2e_ssrf_and_destination_connect_errors_propagate_without_crashing_circuit`, `e2e_slow_destination_triggers_exit_timeout_code`, `e2e_oversized_request_and_oversized_response_are_enforced`), not by `demo_v1.ps1` itself. The script's header comment claiming "exercises 4 scenarios (success, timeout, SSRF, oversized)" is inaccurate and has been corrected in `V1_RELEASE_CHECKLIST.md`.
 
-The `demo_v1.ps1` script runs:
-1. Pre-flight checks (Docker, compose file)
-2. Docker image build
-3. Compose stack startup + readiness wait
-4. Scenario A: successful 3-hop relay request
-5. Log token verification (no PII leakage)
-6. Scenario B: Prometheus metrics endpoint check
-7. Scenario C: graceful SIGTERM shutdown
-8. Teardown
-9. Optional offline Rust unit tests
+The script **requires Docker engine** to be running. It fails gracefully at pre-flight if Docker daemon is unavailable.
+
+**Clean-room demo execution status:** ❌ BLOCKED — Docker engine not running in clean-room environment.
 
 ---
 
-## 10. Remaining Limitations
+## 11. Remaining Limitations
 
 | Limitation | Severity | Plan |
 |------------|----------|------|
 | No global traffic correlation resistance | CRITICAL | Requires mix network / cover traffic (future research) |
-| Colluding relay deanonymization feasible | HIGH | Requires trusted relay selection (future) |
-| `cargo audit` online CVE scan pending | MEDIUM | Run in online environment after sandbox restriction lifted |
-| External cryptographic audit not performed | HIGH | Engage third-party auditor before any real deployment |
-| No IP-based rate limiting | MEDIUM | Deferred to v1.1 |
-| No circuit rotation post-DATA phase | LOW | Deferred to v1.1 |
+| Colluding relay deanonymization feasible | HIGH | Requires trusted relay selection |
+| `cargo audit` / `cargo deny` online scan pending | MEDIUM | Run in online environment |
+| External cryptographic audit not performed | HIGH | Required before any real deployment |
+| DNS/SSRF TOCTOU: limited to `resolved[0]`, OS resolver integrity | MEDIUM | Documented in KI-05 |
+| No IP-based rate limiting | MEDIUM | Deferred to future versions |
+| No circuit rotation post-DATA phase | LOW | Deferred to future versions |
 | Exit→Destination is plaintext HTTP | MEDIUM | Application-layer TLS is application's responsibility |
 | No formal verification of Noise handshake | HIGH | Out of scope for v1.0 |
-
----
-
-## 11. Known Issues (from KNOWN_ISSUES.md)
-
-The existing `KNOWN_ISSUES.md` documents:
-
-- `KI-001` — Traffic correlation by colluding relays (unmitigated)
-- `KI-002` — Global passive adversary timing analysis (unmitigated)
-- `KI-003` — Single-replica limitation in K8s (by design)
-- `KI-004` — `cargo audit` requires online environment (blocked)
-- `KI-005` — TOCTOU in SSRF DNS check (not fully mitigated)
-- `KI-006` — No external audit (gate for production)
+| Key rotation runbook not drafted or tested | MEDIUM | `relay-keygen` exists; operational runbook not created |
+| Multi-replica scaling not implemented | MEDIUM | By design — single-replica per hop in v1.0 |
+| Clean isolated 1,800 s soak not performed | MEDIUM | NOT VERIFIED — soak overlapped with failure injection |
 
 ---
 
@@ -237,10 +280,11 @@ The existing `KNOWN_ISSUES.md` documents:
 > **RELEASE CANDIDATE WITH LIMITATIONS**
 >
 > **Classification rationale:**
-> - All engineering verification gates for a research prototype are `VERIFIED` or `VERIFIED OFFLINE`
-> - Two production-readiness gates remain open: online CVE scan (BLOCKED) and external audit (NOT VERIFIED)
-> - The codebase is clean, reproducible, and independently buildable from source
-> - All documented security controls are implemented and verified offline
+> - All Rust engineering gates (fmt, clippy, 72 tests, check) are VERIFIED in the clean-room environment.
+> - Docker and Kubernetes live integration tests are HISTORICAL EVIDENCE (v0.3 sprint); not independently re-verified in clean-room due to environment blockers.
+> - Two production-readiness gates remain open: online CVE scan (BLOCKED) and external audit (NOT VERIFIED).
+> - Soak evidence is from v0.3 sprint with concurrent failure injection; a clean isolated soak is NOT VERIFIED.
+> - The codebase is clean, reproducible, and independently buildable from source.
 >
 > **Suitable for:**
 > ✅ Code review and independent audit engagement  
@@ -256,15 +300,14 @@ The existing `KNOWN_ISSUES.md` documents:
 
 ---
 
-## 13. Commit History (RC Sprint)
+## 13. Commit Record
 
-| Commit | Message |
-|--------|---------|
-| `0021931` | feat(private-relay): strengthen cryptographic assurance and operational resilience |
-| `4911471` | feat(private-relay): add advanced fuzzing crypto reliability and performance engineering |
-| `0f1bed5` | feat(private-relay): complete days 8-10 deployment resilience and observability |
-| RC commit | release(private-relay): prepare v1.0 release candidate _(pending)_ |
+| Label | Full Commit SHA |
+|-------|----------------|
+| v0.3 milestone | `002193164feba86000d0673d954b2edbb55c9330` |
+| v1.0 RC documentation commit | `cba2a2f942eadb2fea8401b17bc1b8e97a8c46c4` |
+| v1.0 Clean-room validation commit | _Pending — see `V1_CLEAN_ROOM_VALIDATION_REPORT.md`_ |
 
 ---
 
-*VEXREACH Private Relay v1.0 RC | Branch: `master` | Rustc: 1.93.1 | 2026-11-29*
+*VEXREACH Private Relay v1.0 RC | Branch: `master` | Rustc: 1.93.1 | Corrected: 2026-11-30*
