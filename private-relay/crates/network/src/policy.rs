@@ -6,7 +6,43 @@ use tokio::net::lookup_host;
 use crate::config::validate_host_port;
 use crate::error::NetworkError;
 
+/// AWS EC2 IPv6 Instance Metadata Service endpoint (`fd00:ec2::254`). It sits inside the
+/// unique-local range, so it is denied explicitly even when the private-target test
+/// exception is active.
+const AWS_IMDS_V6: Ipv6Addr = Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254);
+
+/// Bounded, privacy-safe classification of a destination policy denial, used only for
+/// low-cardinality metrics. It never carries the destination itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DestinationDenialReason {
+    /// Target string failed syntactic validation.
+    Malformed,
+    /// Target is syntactically valid but not in the explicit exit allowlist.
+    NotAllowlisted,
+    /// A resolved address fell in a loopback/private/reserved/metadata range.
+    AddressRange,
+    /// DNS resolution failed or returned no addresses (fail closed).
+    DnsFailure,
+}
+
+impl DestinationDenialReason {
+    /// Stable Prometheus label value.
+    #[must_use]
+    pub const fn as_label(self) -> &'static str {
+        match self {
+            Self::Malformed => "malformed",
+            Self::NotAllowlisted => "not_allowlisted",
+            Self::AddressRange => "address_range",
+            Self::DnsFailure => "dns_failure",
+        }
+    }
+}
+
 /// Exit outbound policy enforcing controlled destinations and SSRF IP blocklists (`THREAT_MODEL` Threat 3 / `KI-05`).
+///
+/// Test exceptions (`allow_loopback_for_test`, `allow_private_targets_for_test`) are inert
+/// unless `allowed_targets` is non-empty, so a stray test flag can never open the exit to
+/// arbitrary loopback or RFC1918 services. Link-local/metadata addresses are never permitted.
 #[derive(Debug, Clone, Default)]
 pub struct DestinationPolicy {
     pub allow_loopback_for_test: bool,
@@ -20,37 +56,79 @@ impl DestinationPolicy {
     /// Resolves `target` (`host:port`) once at Exit, enforces allowlist & SSRF checks on EVERY
     /// returned IP, and returns the exact validated `SocketAddr` for `TcpStream::connect` (`KI-05`).
     pub async fn resolve_and_validate(&self, target: &str) -> Result<SocketAddr, NetworkError> {
+        self.evaluate(target).await.map_err(|(_, err)| err)
+    }
+
+    /// Same as [`Self::resolve_and_validate`] but also reports a bounded denial reason for
+    /// metrics. The returned address is the exact one that must be used for the connection.
+    pub async fn evaluate(
+        &self,
+        target: &str,
+    ) -> Result<SocketAddr, (DestinationDenialReason, NetworkError)> {
+        self.check_target_syntax_and_allowlist(target)?;
+
+        let resolved: Vec<SocketAddr> = lookup_host(target)
+            .await
+            .map_err(|_| {
+                (
+                    DestinationDenialReason::DnsFailure,
+                    NetworkError::DnsResolutionFailed,
+                )
+            })?
+            .collect();
+
+        self.validate_resolved(&resolved)
+    }
+
+    /// Syntactic and allowlist checks performed before any DNS query.
+    pub fn check_target_syntax_and_allowlist(
+        &self,
+        target: &str,
+    ) -> Result<(), (DestinationDenialReason, NetworkError)> {
         if target.is_empty()
             || target.len() > MAX_TARGET_ADDR_LEN
             || target.contains('%')
             || target.chars().any(|c| c.is_control() || c.is_whitespace())
             || validate_host_port(target).is_err()
         {
-            return Err(NetworkError::PolicyDenied(
-                "malformed target address".into(),
+            return Err((
+                DestinationDenialReason::Malformed,
+                NetworkError::PolicyDenied("malformed target address".into()),
             ));
         }
 
         if !self.allowed_targets.is_empty() && !self.allowed_targets.iter().any(|a| a == target) {
-            return Err(NetworkError::PolicyDenied(
-                "destination is not in controlled exit allowlist".into(),
+            return Err((
+                DestinationDenialReason::NotAllowlisted,
+                NetworkError::PolicyDenied(
+                    "destination is not in controlled exit allowlist".into(),
+                ),
             ));
         }
+        Ok(())
+    }
 
-        let resolved: Vec<SocketAddr> = lookup_host(target)
-            .await
-            .map_err(|_| NetworkError::DnsResolutionFailed)?
-            .collect();
-
-        if resolved.is_empty() {
-            return Err(NetworkError::DnsResolutionFailed);
+    /// Validates a full DNS answer set. Every address must pass; an empty set fails closed.
+    /// Split out from DNS so rebinding-style mixed answers can be tested without a resolver.
+    pub fn validate_resolved(
+        &self,
+        resolved: &[SocketAddr],
+    ) -> Result<SocketAddr, (DestinationDenialReason, NetworkError)> {
+        let Some(first) = resolved.first() else {
+            return Err((
+                DestinationDenialReason::DnsFailure,
+                NetworkError::DnsResolutionFailed,
+            ));
+        };
+        for addr in resolved {
+            self.validate_ip(addr.ip())
+                .map_err(|e| (DestinationDenialReason::AddressRange, e))?;
         }
+        Ok(*first)
+    }
 
-        for addr in &resolved {
-            self.validate_ip(addr.ip())?;
-        }
-
-        Ok(resolved[0])
+    fn test_exceptions_scoped(&self) -> bool {
+        !self.allowed_targets.is_empty()
     }
 
     /// Synchronously validates an `IpAddr` against private, loopback, link-local, and multicast ranges.
@@ -65,7 +143,7 @@ impl DestinationPolicy {
         let octets = ip.octets();
         let is_loopback = octets[0] == 127;
         if is_loopback {
-            if self.allow_loopback_for_test {
+            if self.allow_loopback_for_test && self.test_exceptions_scoped() {
                 return Ok(());
             }
             return Err(NetworkError::PolicyDenied("loopback IPv4 denied".into()));
@@ -75,9 +153,8 @@ impl DestinationPolicy {
         let is_this_network = octets[0] == 0;
         let is_benchmark = octets[0] == 198 && (octets[1] == 18 || octets[1] == 19);
         let is_ietf_prot = octets[0] == 192 && octets[1] == 0 && octets[2] == 0;
-        let private_permitted = ip.is_private()
-            && self.allow_private_targets_for_test
-            && !self.allowed_targets.is_empty();
+        let private_permitted =
+            ip.is_private() && self.allow_private_targets_for_test && self.test_exceptions_scoped();
         if is_this_network
             || ip.is_unspecified()
             || (ip.is_private() && !private_permitted)
@@ -99,8 +176,13 @@ impl DestinationPolicy {
     }
 
     fn validate_ipv6(&self, ip: Ipv6Addr) -> Result<(), NetworkError> {
+        if ip == AWS_IMDS_V6 {
+            return Err(NetworkError::PolicyDenied(
+                "cloud metadata IPv6 denied".into(),
+            ));
+        }
         if ip.is_loopback() {
-            if self.allow_loopback_for_test {
+            if self.allow_loopback_for_test && self.test_exceptions_scoped() {
                 return Ok(());
             }
             return Err(NetworkError::PolicyDenied("loopback IPv6 denied".into()));
@@ -127,9 +209,8 @@ impl DestinationPolicy {
             && ((segments[1] & 0xfff0) == 0x0010 || (segments[1] & 0xfff0) == 0x0020);
         let is_6to4 = segments[0] == 0x2002;
         let is_unique_local = (segments[0] & 0xfe00) == 0xfc00;
-        let ula_permitted = is_unique_local
-            && self.allow_private_targets_for_test
-            && !self.allowed_targets.is_empty();
+        let ula_permitted =
+            is_unique_local && self.allow_private_targets_for_test && self.test_exceptions_scoped();
         let is_link_local = (segments[0] & 0xffc0) == 0xfe80;
         let is_site_local = (segments[0] & 0xffc0) == 0xfec0;
         let is_ipv4_translated =

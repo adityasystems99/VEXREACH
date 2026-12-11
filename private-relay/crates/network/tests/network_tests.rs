@@ -7,7 +7,8 @@ use private_relay_crypto::{LinkInitiator, LinkRekeyPolicy, LinkResponder, Static
 use private_relay_network::{
     accept_noise_link, accept_noise_link_with_rekey, connect_noise_link,
     connect_noise_link_with_rekey, encode_hex, split_framed_session, ClientConfigFile,
-    DestinationPolicy, NetworkError, PeerDescriptor, RelayConfig, RelayRole,
+    DestinationDenialReason, DestinationPolicy, NetworkError, PeerDescriptor, RelayConfig,
+    RelayMetrics, RelayRole,
 };
 use private_relay_protocol::{Cell, CircuitId, Command, ProtocolError, OUTER_WIRE_FRAME_BYTES};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
@@ -670,7 +671,9 @@ async fn mid_frame_cancellation_poisons_link_session() {
 
     let cancelled = tokio::time::timeout(
         Duration::from_millis(40),
-        ra.recv_cell_with_timeouts(Duration::from_secs(2), Duration::from_secs(2)),
+        // Inner timeouts are deliberately far larger than the 40ms outer timeout so that a
+        // briefly starved host (e.g. VM start-up) cannot let the inner timer win the race.
+        ra.recv_cell_with_timeouts(Duration::from_secs(30), Duration::from_secs(30)),
     )
     .await;
     assert!(
@@ -685,4 +688,122 @@ async fn mid_frame_cancellation_poisons_link_session() {
         matches!(err, NetworkError::Crypto(_)),
         "expected failed-closed Crypto error after mid-frame cancellation, got {err:?}"
     );
+}
+
+#[tokio::test]
+async fn loopback_test_flag_without_allowlist_is_inert() {
+    // Regression: allow_loopback_for_test with an EMPTY allowlist previously opened the exit
+    // to every loopback service (e.g. the relay's own metrics listener).
+    let unscoped = DestinationPolicy {
+        allow_loopback_for_test: true,
+        allow_private_targets_for_test: false,
+        allowed_targets: Vec::new(),
+    };
+    for ip in ["127.0.0.1", "127.255.0.9", "::1", "::ffff:127.0.0.1"] {
+        assert!(
+            unscoped.validate_ip(ip.parse().unwrap()).is_err(),
+            "{ip} must be denied without an explicit allowlist"
+        );
+    }
+    let res = unscoped.evaluate("127.0.0.1:9464").await;
+    assert!(matches!(
+        res,
+        Err((
+            DestinationDenialReason::AddressRange,
+            NetworkError::PolicyDenied(_)
+        ))
+    ));
+}
+
+#[test]
+fn aws_ipv6_imds_denied_even_with_private_test_exception() {
+    let p = DestinationPolicy {
+        allow_loopback_for_test: true,
+        allow_private_targets_for_test: true,
+        allowed_targets: vec!["dest:9000".into()],
+    };
+    assert!(p.validate_ip("fd00:ec2::254".parse().unwrap()).is_err());
+    // Other ULA addresses remain permitted under the explicit, scoped test exception.
+    assert!(p.validate_ip("fd12:3456::1".parse().unwrap()).is_ok());
+    for meta in [
+        "169.254.169.254",
+        "100.100.100.200",
+        "::ffff:169.254.169.254",
+    ] {
+        assert!(p.validate_ip(meta.parse().unwrap()).is_err(), "{meta}");
+    }
+}
+
+#[test]
+fn mixed_dns_answers_fail_closed_rebinding_style() {
+    let p = DestinationPolicy::default();
+    let public: std::net::SocketAddr = "93.184.216.34:80".parse().unwrap();
+    let metadata: std::net::SocketAddr = "169.254.169.254:80".parse().unwrap();
+    let private: std::net::SocketAddr = "10.0.0.5:80".parse().unwrap();
+
+    assert_eq!(p.validate_resolved(&[public]).unwrap(), public);
+    for answers in [
+        vec![public, metadata],
+        vec![private, public],
+        vec![metadata],
+    ] {
+        assert!(matches!(
+            p.validate_resolved(&answers),
+            Err((DestinationDenialReason::AddressRange, _))
+        ));
+    }
+    assert!(matches!(
+        p.validate_resolved(&[]),
+        Err((
+            DestinationDenialReason::DnsFailure,
+            NetworkError::DnsResolutionFailed
+        ))
+    ));
+}
+
+#[tokio::test]
+async fn denial_reasons_are_classified_before_dns() {
+    let allowlisted = DestinationPolicy {
+        allow_loopback_for_test: false,
+        allow_private_targets_for_test: false,
+        allowed_targets: vec!["dest.example:443".into()],
+    };
+    assert!(matches!(
+        allowlisted.evaluate("other.invalid:443").await,
+        Err((
+            DestinationDenialReason::NotAllowlisted,
+            NetworkError::PolicyDenied(_)
+        ))
+    ));
+    assert!(matches!(
+        allowlisted.evaluate("bad host:443").await,
+        Err((
+            DestinationDenialReason::Malformed,
+            NetworkError::PolicyDenied(_)
+        ))
+    ));
+}
+
+#[test]
+fn destination_denial_metrics_are_bounded_and_identifier_free() {
+    let m = RelayMetrics::new();
+    m.inc_destination_denial(DestinationDenialReason::NotAllowlisted);
+    m.inc_destination_denial(DestinationDenialReason::AddressRange);
+    m.inc_destination_denial(DestinationDenialReason::AddressRange);
+    m.inc_destination_denial(DestinationDenialReason::DnsFailure); // tracked elsewhere
+    let text = m.render_prometheus("exit", "exit-1");
+    assert!(text.contains(
+        "private_relay_destination_denials_total{role=\"exit\",node=\"exit-1\",reason=\"not_allowlisted\"} 1"
+    ));
+    assert!(text.contains(
+        "private_relay_destination_denials_total{role=\"exit\",node=\"exit-1\",reason=\"address_range\"} 2"
+    ));
+    assert!(text.contains(
+        "private_relay_destination_denials_total{role=\"exit\",node=\"exit-1\",reason=\"malformed\"} 0"
+    ));
+    let series = text
+        .lines()
+        .filter(|l| l.starts_with("private_relay_destination_denials_total{"))
+        .count();
+    assert_eq!(series, 3, "label set must stay bounded");
 }

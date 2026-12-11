@@ -1648,12 +1648,14 @@ async fn run_exit_circuit_task(
                                         Ok(decoded_req) => {
                                             let (tx, rx) = oneshot::channel();
                                             let policy = runtime.dest_policy.clone();
+                                            let dest_metrics = Arc::clone(&runtime.metrics);
                                             let dest_track = TaskTrackGuard::spawn_counted(&runtime);
                                             let mut sd_dest = runtime.shutdown_rx.clone();
                                             tokio::spawn(async move {
                                                 let _track = dest_track;
                                                 let exec_fut = execute_destination_request(
                                                     &policy,
+                                                    &dest_metrics,
                                                     decoded_req,
                                                     dest_timeout,
                                                 );
@@ -1776,20 +1778,25 @@ async fn send_exit_response(
 
 async fn execute_destination_request(
     policy: &DestinationPolicy,
+    metrics: &RelayMetrics,
     req: DecodedRequest,
     dest_timeout: Duration,
 ) -> Result<Vec<u8>, private_relay_protocol::RequestErrorCode> {
     use private_relay_protocol::RequestErrorCode;
 
     let exec_future = async {
-        let validated_addr = policy
-            .resolve_and_validate(&req.target_host_port)
-            .await
-            .map_err(|err| match err {
-                NetworkError::PolicyDenied(_) => RequestErrorCode::PolicyDenied,
-                NetworkError::DnsResolutionFailed => RequestErrorCode::DnsFailed,
-                _ => RequestErrorCode::InternalError,
-            })?;
+        let validated_addr =
+            policy
+                .evaluate(&req.target_host_port)
+                .await
+                .map_err(|(reason, err)| {
+                    metrics.inc_destination_denial(reason);
+                    match err {
+                        NetworkError::PolicyDenied(_) => RequestErrorCode::PolicyDenied,
+                        NetworkError::DnsResolutionFailed => RequestErrorCode::DnsFailed,
+                        _ => RequestErrorCode::InternalError,
+                    }
+                })?;
 
         let mut stream = TcpStream::connect(validated_addr)
             .await

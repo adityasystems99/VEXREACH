@@ -23,11 +23,14 @@ struct TestNetwork {
 }
 
 impl TestNetwork {
-    async fn start(allow_loopback: bool, dest_timeout_ms: u64) -> Self {
+    /// Starts a 3-hop test network whose Exit may only reach `allowed_targets`.
+    /// The loopback test exception is inert without an explicit allowlist.
+    async fn start(allowed_targets: &[String], allow_loopback: bool, dest_timeout_ms: u64) -> Self {
         let exit_kp = StaticKeypair::generate().unwrap();
         let mut exit_cfg =
             RelayConfig::with_generated_keypair("exit-1", RelayRole::Exit, "127.0.0.1:0", &exit_kp);
         exit_cfg.allow_loopback_for_test = allow_loopback;
+        exit_cfg.allowed_targets = allowed_targets.to_vec();
         exit_cfg.destination_io_timeout_ms = dest_timeout_ms;
         let exit = RelayServer::start(exit_cfg).await.unwrap();
 
@@ -96,8 +99,8 @@ async fn spawn_echo_destination() -> String {
 
 #[tokio::test]
 async fn e2e_three_hop_empty_small_and_exact_64kib_requests_succeed() {
-    let net = TestNetwork::start(true, 5_000).await;
     let dest = spawn_echo_destination().await;
+    let net = TestNetwork::start(std::slice::from_ref(&dest), true, 5_000).await;
 
     let mut circuit = RelayClient::connect_three_hop(net.route(), ClientConfig::default())
         .await
@@ -136,8 +139,9 @@ async fn e2e_three_hop_empty_small_and_exact_64kib_requests_succeed() {
 #[tokio::test]
 async fn e2e_ssrf_and_destination_connect_errors_propagate_without_crashing_circuit() {
     // 1) SSRF disabled -> PolicyDenied on loopback destination
-    let blocked_net = TestNetwork::start(false, 2_000).await;
+    // Even an explicitly allowlisted loopback target is denied without the test flag.
     let dest = spawn_echo_destination().await;
+    let blocked_net = TestNetwork::start(std::slice::from_ref(&dest), false, 2_000).await;
     let mut circuit = RelayClient::connect_three_hop(blocked_net.route(), ClientConfig::default())
         .await
         .unwrap();
@@ -150,10 +154,10 @@ async fn e2e_ssrf_and_destination_connect_errors_propagate_without_crashing_circ
     blocked_net.shutdown().await;
 
     // 2) Unbound port -> ConnectFailed, yet circuit remains healthy for subsequent request
-    let open_net = TestNetwork::start(true, 5_000).await;
     let temp = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let closed_port_addr = temp.local_addr().unwrap().to_string();
     drop(temp);
+    let open_net = TestNetwork::start(&[closed_port_addr.clone(), dest.clone()], true, 5_000).await;
 
     let mut circuit2 = RelayClient::connect_three_hop(open_net.route(), ClientConfig::default())
         .await
@@ -181,10 +185,9 @@ async fn e2e_ssrf_and_destination_connect_errors_propagate_without_crashing_circ
 
 #[tokio::test]
 async fn e2e_oversized_request_and_oversized_response_are_enforced() {
-    let net = TestNetwork::start(true, 5_000).await;
-
     let flood_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let flood_addr = flood_listener.local_addr().unwrap().to_string();
+    let net = TestNetwork::start(std::slice::from_ref(&flood_addr), true, 5_000).await;
     tokio::spawn(async move {
         if let Ok((mut s, _)) = flood_listener.accept().await {
             let mut req = Vec::new();
@@ -223,9 +226,9 @@ async fn e2e_oversized_request_and_oversized_response_are_enforced() {
 
 #[tokio::test]
 async fn e2e_slow_destination_triggers_exit_timeout_code() {
-    let net = TestNetwork::start(true, 300).await;
     let slow_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let slow_addr = slow_listener.local_addr().unwrap().to_string();
+    let net = TestNetwork::start(std::slice::from_ref(&slow_addr), true, 300).await;
     tokio::spawn(async move {
         if let Ok((mut s, _)) = slow_listener.accept().await {
             let mut req = Vec::new();
@@ -249,7 +252,7 @@ async fn e2e_slow_destination_triggers_exit_timeout_code() {
 
 #[tokio::test]
 async fn e2e_relay_unavailable_and_wrong_pubkey_fail_cleanly() {
-    let net = TestNetwork::start(true, 2_000).await;
+    let net = TestNetwork::start(&[], true, 2_000).await;
 
     // 1) Wrong Entry public key triggers Noise authentication failure
     let mut bad_route = net.route();
@@ -315,8 +318,8 @@ async fn e2e_relay_unavailable_and_wrong_pubkey_fail_cleanly() {
 
 #[tokio::test]
 async fn e2e_middle_shutdown_mid_circuit_propagates_destroy_and_cleans_up() {
-    let net = TestNetwork::start(true, 5_000).await;
     let dest = spawn_echo_destination().await;
+    let net = TestNetwork::start(std::slice::from_ref(&dest), true, 5_000).await;
     let route = net.route();
 
     let mut circuit = RelayClient::connect_three_hop(route, ClientConfig::default())
@@ -361,7 +364,7 @@ async fn e2e_middle_shutdown_mid_circuit_propagates_destroy_and_cleans_up() {
 
 #[tokio::test]
 async fn e2e_tampered_frame_or_hop_ciphertext_destroys_circuit() {
-    let net = TestNetwork::start(true, 5_000).await;
+    let net = TestNetwork::start(&[], true, 5_000).await;
 
     // 1) Hop ciphertext tamper: flip 1 bit of inner hop ciphertext sent on valid Noise link to Entry
     let client_kp = StaticKeypair::generate().unwrap();
@@ -503,9 +506,9 @@ async fn tracing_logs_never_contain_ips_destinations_keys_or_payloads() {
     let lines = global_log_buffer();
     let start_idx = lines.lock().unwrap().len();
 
-    let net = TestNetwork::start(true, 5_000).await;
-    let route = net.route();
     let dest = spawn_echo_destination().await;
+    let net = TestNetwork::start(std::slice::from_ref(&dest), true, 5_000).await;
+    let route = net.route();
     let canary_payload = b"CANARY_SECRET_USER_DATA_999";
 
     let mut circuit = RelayClient::connect_three_hop(route.clone(), ClientConfig::default())
@@ -546,10 +549,12 @@ async fn tracing_logs_never_contain_ips_destinations_keys_or_payloads() {
 #[tokio::test]
 async fn e2e_three_hop_survives_automatic_link_rekeys() {
     // Configure aggressive 1200-byte rekey threshold on all 3 relays and Client->Entry link.
+    let dest = spawn_echo_destination().await;
     let exit_kp = StaticKeypair::generate().unwrap();
     let mut exit_cfg =
         RelayConfig::with_generated_keypair("exit-rk", RelayRole::Exit, "127.0.0.1:0", &exit_kp);
     exit_cfg.allow_loopback_for_test = true;
+    exit_cfg.allowed_targets = vec![dest.clone()];
     exit_cfg.link_rekey_bytes = 1200;
     let exit = RelayServer::start(exit_cfg).await.unwrap();
 
@@ -567,7 +572,6 @@ async fn e2e_three_hop_survives_automatic_link_rekeys() {
     entry_cfg.link_rekey_bytes = 1200;
     let entry = RelayServer::start(entry_cfg).await.unwrap();
 
-    let dest = spawn_echo_destination().await;
     let route = [
         entry.peer_descriptor().clone(),
         middle.peer_descriptor().clone(),
@@ -607,9 +611,9 @@ async fn e2e_three_hop_survives_automatic_link_rekeys() {
 
 #[tokio::test]
 async fn e2e_redirect_response_is_not_followed_to_ssrf_target() {
-    let net = TestNetwork::start(true, 5_000).await;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let dest = listener.local_addr().unwrap().to_string();
+    let net = TestNetwork::start(std::slice::from_ref(&dest), true, 5_000).await;
     tokio::spawn(async move {
         if let Ok((mut s, _)) = listener.accept().await {
             let mut req = Vec::new();
@@ -638,9 +642,9 @@ async fn e2e_redirect_response_is_not_followed_to_ssrf_target() {
 
 #[tokio::test]
 async fn e2e_client_request_timeout_closes_circuit_and_prevents_reuse_desync() {
-    let net = TestNetwork::start(true, 3_000).await;
     let slow_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let slow_addr = slow_listener.local_addr().unwrap().to_string();
+    let net = TestNetwork::start(std::slice::from_ref(&slow_addr), true, 3_000).await;
     tokio::spawn(async move {
         if let Ok((mut s, _)) = slow_listener.accept().await {
             let mut buf = Vec::new();
