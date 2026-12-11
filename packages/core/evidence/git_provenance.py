@@ -63,10 +63,53 @@ def _hardened_env() -> dict[str, str]:
     return env
 
 
-def _git(git: str, repo: Path, args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+_LINE_ENDING_VALUES = {
+    "core.autocrlf": {"true", "false", "input"},
+    "core.eol": {"lf", "crlf", "native"},
+}
+
+
+def _analyst_line_ending_overrides(git: str, timeout: float) -> list[str]:
+    """Line-ending settings from the analyst's own system/global config (never the target repo's).
+
+    System/global config is ignored for safety, but these two non-executing settings decide how
+    the index was written (Git for Windows defaults to core.autocrlf=true). Without them a freshly
+    committed CRLF checkout can be misreported as dirty. Values are validated against a fixed set.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
+    overrides: dict[str, str] = {}
+    for scope in ("--system", "--global"):  # later scope wins, as in git itself
+        for key, allowed in _LINE_ENDING_VALUES.items():
+            try:
+                out = subprocess.run(  # noqa: S603 - fixed argv, reads one config file
+                    [git, "config", scope, "--get", key],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    check=False,
+                    cwd=os.path.abspath(os.sep),
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            value = out.stdout.strip().lower()
+            if out.returncode == 0 and value in allowed:
+                overrides[key] = value
+    args: list[str] = []
+    for key, value in sorted(overrides.items()):
+        args += ["-c", f"{key}={value}"]
+    return args
+
+
+def _git(
+    git: str, repo: Path, args: list[str], timeout: float, extra_config: list[str] | None = None
+) -> subprocess.CompletedProcess[str]:
     cmd = [
         git,
         f"--attr-source={_EMPTY_TREE}",
+        *(extra_config or []),
         "-c",
         "core.fsmonitor=false",
         "-c",
@@ -113,6 +156,7 @@ def detect_git_state(path: Path | str, *, timeout_seconds: float = 15.0) -> GitS
             repo,
             ["status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=all"],
             timeout_seconds,
+            _analyst_line_ending_overrides(git, timeout_seconds),
         )
         if status.returncode != 0:
             return GitState(commit, None, "error", status.stderr.strip()[:200] or None)
