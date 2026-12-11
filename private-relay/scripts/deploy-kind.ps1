@@ -36,7 +36,10 @@ $repoRoot = Split-Path -Parent $relayRoot
 
 function Invoke-Native {
     param([string]$Exe, [string[]]$ArgList)
-    $out = & $Exe @ArgList 2>&1 | ForEach-Object { "$_" }
+    # Windows PowerShell 5.1 turns redirected native stderr into terminating errors under
+    # ErrorActionPreference=Stop (kind prints progress on stderr); judge by exit code only.
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $out = & $Exe @ArgList 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $prev }
     if ($LASTEXITCODE -ne 0) { throw "$Exe $($ArgList -join ' ') failed ($LASTEXITCODE): $($out -join "`n")" }
     return $out
 }
