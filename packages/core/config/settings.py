@@ -59,6 +59,19 @@ class Settings(BaseSettings):
         ge=10,
         description="Maximum call graph edges allowed before recording truncation",
     )
+    max_path_search_steps: int = Field(
+        default=200_000,
+        ge=100,
+        description=(
+            "Maximum DFS node expansions per (candidate symbol, target) path enumeration. "
+            "Exhaustion marks results truncated; it never yields a negative reachability result."
+        ),
+    )
+    path_search_timeout_seconds: float = Field(
+        default=10.0,
+        gt=0,
+        description="Wall-clock budget per candidate path enumeration",
+    )
 
     # Go Static Reachability Engine
     go_path: str = Field(

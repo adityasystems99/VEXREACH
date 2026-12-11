@@ -264,6 +264,8 @@ class PythonReachabilityAnalyzer:
                     depth_limit=depth_limit,
                     path_limit=path_limit,
                 )
+                result_item.candidate_manifest_coverage = entry.coverage
+                result_item.candidate_symbols_declared = len(entry.symbols)
                 results.append(result_item)
 
         truncated_overall = (
@@ -537,7 +539,35 @@ class PythonReachabilityAnalyzer:
             candidate_targets=dep_check.candidate_graph_targets,
             depth_limit=depth_limit,
             path_limit=path_limit,
+            max_steps=self._settings.max_path_search_steps,
+            time_budget_seconds=self._settings.path_search_timeout_seconds,
         )
+
+        if not search.paths and search.budget_exhausted:
+            diags.append(
+                AnalysisDiagnostic(
+                    code="PATH_SEARCH_BUDGET_EXHAUSTED",
+                    severity="warning",
+                    message=(
+                        "Bounded path search exhausted its step/time budget before completing; "
+                        f"absence of a path to '{candidate.qualified_name}' is not established."
+                    ),
+                    construct_kind="path_traversal",
+                    affected_scope=candidate.qualified_name,
+                )
+            )
+            return ReachabilityResult(
+                vulnerability_id=target.vulnerability_id,
+                package_id=target.package_id,
+                package_name=target.package_name,
+                ecosystem=target.ecosystem,
+                candidate_symbol=candidate,
+                dependency_symbol_status=dep_check.status,
+                reachable=None,
+                state=ReachabilityState.ANALYSIS_INCOMPLETE,
+                diagnostics=diags,
+                evidence_references=evidence_refs,
+            )
 
         if search.paths:
             if search.truncated:
@@ -675,11 +705,14 @@ class PythonReachabilityAnalyzer:
         candidate_targets: list[str],
         depth_limit: int,
         path_limit: int,
+        max_steps: int = 200_000,
+        time_budget_seconds: float | None = 10.0,
     ) -> PathSearchResult:
         merged_paths = []
         edge_map = {}
         truncated = False
         depth_exceeded = False
+        budget_exhausted = False
 
         for target_symbol in candidate_targets:
             res = call_graph.find_paths(
@@ -687,12 +720,15 @@ class PythonReachabilityAnalyzer:
                 target_symbol,
                 max_depth=depth_limit,
                 max_paths=path_limit,
+                max_steps=max_steps,
+                time_budget_seconds=time_budget_seconds,
             )
             merged_paths.extend(res.paths)
             for edge in res.supporting_edges:
                 edge_map[(edge.caller, edge.callee)] = edge
             truncated = truncated or res.truncated
             depth_exceeded = depth_exceeded or res.depth_limit_exceeded
+            budget_exhausted = budget_exhausted or res.budget_exhausted
 
         merged_paths.sort(key=lambda item: (item.path_length, tuple(item.nodes)))
         if len(merged_paths) > path_limit:
@@ -704,6 +740,7 @@ class PythonReachabilityAnalyzer:
             supporting_edges=[edge_map[k] for k in sorted(edge_map)],
             truncated=truncated,
             depth_limit_exceeded=depth_exceeded,
+            budget_exhausted=budget_exhausted,
         )
 
     @staticmethod

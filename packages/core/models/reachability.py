@@ -123,12 +123,29 @@ class CandidateVulnerableSymbol(VEXReachBaseModel):
         return self
 
 
+ManifestCoverage = Literal["complete", "partial", "unknown"]
+
+# Candidate symbol provenance that may support a negative (not_affected) verdict.
+TRUSTED_NEGATIVE_EVIDENCE_SOURCES: frozenset[str] = frozenset(
+    {"curated_advisory_analysis", "upstream_patch_diff", "maintainer_vex", "user_declared"}
+)
+TRUSTED_NEGATIVE_EVIDENCE_CONFIDENCE: frozenset[str] = frozenset({"verified", "high"})
+
+
 class VulnerabilitySymbolEntry(VEXReachBaseModel):
     """Mapping from a vulnerability & package to zero or more candidate vulnerable symbols."""
 
     vulnerability_id: str = Field(..., min_length=1)
     package: SymbolPackageTarget
     symbols: list[CandidateVulnerableSymbol] = Field(default_factory=list)
+    coverage: ManifestCoverage = Field(
+        default="unknown",
+        description=(
+            "Declared completeness of `symbols` for this vulnerability. Only 'complete' "
+            "(an explicit curated assertion that every vulnerable symbol is listed) can "
+            "support a not_affected verdict; 'partial'/'unknown' always fail closed."
+        ),
+    )
 
 
 class VulnerabilitySymbolManifest(VEXReachBaseModel):
@@ -287,6 +304,15 @@ class ReachabilityResult(VEXReachBaseModel):
     analysis_scope: str = Field(default="python_ast_call_graph_v1")
     diagnostics: list[AnalysisDiagnostic] = Field(default_factory=list)
     evidence_references: list[str] = Field(default_factory=list)
+    candidate_manifest_coverage: ManifestCoverage = Field(
+        default="unknown",
+        description="Coverage declared by the manifest entry that supplied this candidate.",
+    )
+    candidate_symbols_declared: int | None = Field(
+        default=None,
+        ge=0,
+        description="Number of candidate symbols the manifest entry declared for this vulnerability.",
+    )
 
 
 class StaticReachabilityReport(VEXReachBaseModel):

@@ -28,6 +28,8 @@ from packages.core.models.openvex import (
     VEXStatus,
 )
 from packages.core.models.reachability import (
+    TRUSTED_NEGATIVE_EVIDENCE_CONFIDENCE,
+    TRUSTED_NEGATIVE_EVIDENCE_SOURCES,
     DependencySymbolResolutionStatus,
     ReachabilityResult,
     ReachabilityState,
@@ -322,8 +324,16 @@ def _evaluate_single_vulnerability(
         blockers.append("Scan did not complete cleanly.")
     if not completeness.sbom_complete:
         blockers.append("SBOM is not marked COMPLETE.")
-    if intel is not None and intel.intelligence_status == IntelligenceStatus.FAILED:
+    if not completeness.intelligence_checked:
+        blockers.append("Advisory intelligence enrichment was not run.")
+    if intel is None:
+        blockers.append(
+            "No correlated advisory intelligence record exists for this finding; "
+            "affected version ranges were not independently confirmed."
+        )
+    elif intel.intelligence_status == IntelligenceStatus.FAILED:
         blockers.append("OSV intelligence enrichment failed.")
+    blockers.extend(_candidate_manifest_blockers(reach_list))
 
     all_no_path = all(
         r.state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET for r in reach_list
@@ -394,6 +404,46 @@ def _evaluate_single_vulnerability(
         evidence_ids=evidence_ids,
         uncertainty_notes=uncertainty_notes,
     )
+
+
+def _candidate_manifest_blockers(reach_list: list[ReachabilityResult]) -> list[str]:
+    """Gates proving the candidate-symbol set is complete and trustworthy.
+
+    Unreachability of every *known* candidate only implies safety when the candidate list is
+    an explicit, complete, trusted assertion. Symbol existence in dependency source proves the
+    symbol exists, not that it contains the vulnerability, so AI-proposed or low-confidence
+    candidates can never support a negative verdict.
+    """
+    blockers: list[str] = []
+    if any(r.candidate_symbol is None for r in reach_list):
+        blockers.append("At least one result has no candidate vulnerable symbol.")
+    coverages = {r.candidate_manifest_coverage for r in reach_list}
+    if coverages != {"complete"}:
+        blockers.append(
+            f"Candidate symbol manifest coverage is {sorted(coverages)}, not an explicit "
+            "'complete' assertion; unlisted vulnerable symbols cannot be ruled out."
+        )
+    declared = {r.candidate_symbols_declared for r in reach_list}
+    if len(declared) != 1 or None in declared or declared != {len(reach_list)}:
+        blockers.append(
+            f"Candidate symbol accounting mismatch: manifest declared {sorted(d for d in declared if d is not None)} "
+            f"symbol(s) but {len(reach_list)} reachability result(s) were produced."
+        )
+    untrusted = sorted(
+        r.candidate_symbol.qualified_name
+        for r in reach_list
+        if r.candidate_symbol is not None
+        and (
+            r.candidate_symbol.source.value not in TRUSTED_NEGATIVE_EVIDENCE_SOURCES
+            or r.candidate_symbol.confidence.value not in TRUSTED_NEGATIVE_EVIDENCE_CONFIDENCE
+        )
+    )
+    if untrusted:
+        blockers.append(
+            f"Candidate symbol(s) {untrusted} are AI-proposed or below high confidence; "
+            "symbol existence is not proof that it contains the vulnerability."
+        )
+    return blockers
 
 
 def _under_investigation(

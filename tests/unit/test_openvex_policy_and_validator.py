@@ -53,6 +53,12 @@ def _base_discovery(
     unresolved: bool = False,
     files_failed: int = 0,
     truncated: bool = False,
+    coverage: str = "complete",
+    symbols_declared: int | None = 1,
+    cand_source: SymbolSource = SymbolSource.CURATED_ADVISORY_ANALYSIS,
+    cand_confidence: SymbolConfidence = SymbolConfidence.VERIFIED,
+    include_vuln_intel: bool = True,
+    include_intel_report: bool = True,
 ) -> DiscoveryResult:
     pkg = PackageRecord(
         package_id="pkg:pypi/PyYAML@5.4.1",
@@ -94,13 +100,15 @@ def _base_discovery(
                 ),
                 intelligence_status=IntelligenceStatus.ENRICHED,
             )
-        ],
+        ]
+        if include_vuln_intel
+        else [],
     )
     cand = CandidateVulnerableSymbol(
         module="yaml",
         qualified_name="yaml.load",
-        source=SymbolSource.CURATED_ADVISORY_ANALYSIS,
-        confidence=SymbolConfidence.VERIFIED,
+        source=cand_source,
+        confidence=cand_confidence,
     )
     u_calls = (
         [
@@ -139,6 +147,8 @@ def _base_discovery(
                 path=["app.main", "yaml.load"] if reach_state == ReachabilityState.REACHABLE else [],
                 path_length=1 if reach_state == ReachabilityState.REACHABLE else None,
                 unresolved_calls=u_calls,
+                candidate_manifest_coverage=coverage,
+                candidate_symbols_declared=symbols_declared,
             )
         ],
         unresolved_calls=u_calls,
@@ -150,7 +160,7 @@ def _base_discovery(
         sbom=SBOMRecord(completeness_status=sbom_status, packages=[pkg.package_id]),
         packages=[pkg],
         vulnerabilities=[vuln],
-        intelligence=intel,
+        intelligence=intel if include_intel_report else None,
         reachability=reach,
     )
 
@@ -252,3 +262,65 @@ def test_deterministic_policy_fails_closed_against_gaps_and_conflicts() -> None:
         runtime_observations={},
     )
     assert res_rt_empty.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
+
+
+_NO_PATH = ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("overrides", "expected_fragment"),
+    [
+        ({"coverage": "partial"}, "coverage"),
+        ({"coverage": "unknown"}, "coverage"),
+        ({"symbols_declared": 3}, "accounting mismatch"),
+        ({"symbols_declared": None}, "accounting mismatch"),
+        (
+            {
+                "cand_source": SymbolSource.AI_ASSISTED_UNVERIFIED,
+                "cand_confidence": SymbolConfidence.HIGH,
+            },
+            "AI-proposed",
+        ),
+        ({"cand_confidence": SymbolConfidence.MEDIUM}, "below high confidence"),
+        ({"include_vuln_intel": False}, "No correlated advisory intelligence"),
+        ({"include_intel_report": False}, "not run"),
+    ],
+)
+def test_not_affected_requires_complete_trusted_manifest_and_intel(
+    overrides: dict[str, object], expected_fragment: str
+) -> None:
+    """Regression: all-known-candidates-unreachable must not imply safety (fail closed)."""
+    res = evaluate_vex_policy(_base_discovery(reach_state=_NO_PATH, **overrides))  # type: ignore[arg-type]
+    decision = res.decisions[0]
+    assert decision.decided_status == VEXStatus.UNDER_INVESTIGATION
+    assert decision.justification is None
+    assert any(expected_fragment in note for note in decision.uncertainty_notes), (
+        decision.uncertainty_notes
+    )
+    assert res.openvex_document.statements[0].status == VEXStatus.UNDER_INVESTIGATION
+
+
+@pytest.mark.unit
+def test_truncated_and_failed_analysis_block_not_affected() -> None:
+    for kwargs in ({"truncated": True}, {"files_failed": 1}):
+        res = evaluate_vex_policy(_base_discovery(reach_state=_NO_PATH, **kwargs))  # type: ignore[arg-type]
+        assert res.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
+
+
+@pytest.mark.unit
+def test_incomplete_scan_blocks_not_affected() -> None:
+    res = evaluate_vex_policy(
+        _base_discovery(reach_state=_NO_PATH, scan_status=ScanStatus.PARTIAL)
+    )
+    assert res.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
+
+
+@pytest.mark.unit
+def test_runtime_observation_yields_affected_without_static_path() -> None:
+    res = evaluate_vex_policy(
+        _base_discovery(reach_state=_NO_PATH),
+        runtime_observations={"CVE-2020-14343": ["yaml.load"]},
+    )
+    assert res.decisions[0].decided_status == VEXStatus.AFFECTED
+    assert res.decisions[0].decision_rule == "RULE_03_RUNTIME_OBSERVATION"

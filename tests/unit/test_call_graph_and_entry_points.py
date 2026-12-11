@@ -126,3 +126,59 @@ def test_entry_point_detectors_and_missing_entry_diagnostics(tmp_path: Path) -> 
     assert sources_by_qname[("web.__main__", "python_main_block")] == "verified"
     assert sources_by_qname[("web.missing_func", "user_config")] == "unresolved"
     assert any(d.code == "CONFIGURED_ENTRY_POINT_NOT_FOUND" for d in ep_res.diagnostics)
+
+
+def _dense_layered_graph(layers: int, width: int) -> PythonCallGraph:
+    """Complete bipartite layers: width**layers simple paths from 'entry' to the last layer."""
+    from packages.core.models.reachability import CallGraphNode
+
+    cg = PythonCallGraph()
+    loc = CodeLocation(file="m.py", line=1)
+    cg.add_node(CallGraphNode(node_id="entry", module="m", qualified_name="entry", node_type="function"))
+    prev = ["entry"]
+    for layer in range(layers):
+        cur = [f"l{layer}_{i}" for i in range(width)]
+        for nid in cur:
+            cg.add_node(CallGraphNode(node_id=nid, module="m", qualified_name=nid, node_type="function"))
+        for a in prev:
+            for b in cur:
+                cg.add_edge(caller=a, callee=b, resolution_method="direct", location=loc)
+        prev = cur
+    return cg
+
+
+@pytest.mark.unit
+def test_find_paths_unreachable_target_in_dense_graph_is_linear() -> None:
+    """Regression: an unreachable target must not trigger exhaustive simple-path DFS."""
+    import time as _time
+
+    from packages.core.models.reachability import CallGraphNode
+
+    cg = _dense_layered_graph(layers=12, width=6)  # ~2e9 simple paths
+    cg.add_node(CallGraphNode(node_id="isolated", module="m", qualified_name="isolated", node_type="function"))
+    start = _time.monotonic()
+    res = cg.find_paths(["entry"], "isolated", max_depth=15, max_paths=50)
+    assert _time.monotonic() - start < 2.0
+    assert res.paths == []
+    assert res.depth_limit_exceeded is False
+    assert res.budget_exhausted is False
+    assert res.steps_used == 0
+
+
+@pytest.mark.unit
+def test_find_paths_budget_exhaustion_keeps_shortest_path_and_flags_truncation() -> None:
+    """Budget exhaustion must never hide reachability, and must be reported as truncation."""
+    from packages.core.models.reachability import CallGraphNode
+
+    cg = _dense_layered_graph(layers=10, width=5)
+    loc = CodeLocation(file="m.py", line=1)
+    cg.add_node(CallGraphNode(node_id="sink", module="m", qualified_name="sink", node_type="function"))
+    for i in range(5):
+        cg.add_edge(caller=f"l9_{i}", callee="sink", resolution_method="direct", location=loc)
+
+    res = cg.find_paths(["entry"], "sink", max_depth=15, max_paths=10_000, max_steps=500)
+    assert res.paths, "BFS shortest path must be recorded before budgeted enumeration"
+    assert res.paths[0].path_length == 11
+    assert res.budget_exhausted is True
+    assert res.truncated is True
+    assert res.steps_used <= 501
