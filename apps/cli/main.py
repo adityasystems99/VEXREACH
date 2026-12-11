@@ -1280,5 +1280,127 @@ def risk_command(
         _render_risk_summary(report)
 
 
+# --------------------------------------------------------------------------- evidence signing
+evidence_app = typer.Typer(
+    help="Sign and verify assessment evidence (DSSE envelopes, Ed25519).", no_args_is_help=True
+)
+app.add_typer(evidence_app, name="evidence")
+
+
+@evidence_app.command("keygen")
+def evidence_keygen_command(
+    out_dir: Annotated[Path, typer.Option("--out-dir", help="Directory OUTSIDE the repository")],
+    name: Annotated[str, typer.Option("--name")] = "vexreach-evidence",
+    allow_inside_git: Annotated[bool, typer.Option("--allow-inside-git")] = False,
+) -> None:
+    """Generate an Ed25519 signing key and a trust-store file containing its public key.
+
+    Set VEXREACH_SIGNING_KEY_PASSPHRASE to encrypt the private key at rest.
+    """
+    import json as _json
+
+    from packages.core.evidence import SigningError, TrustStore, generate_signing_key
+
+    try:
+        priv, pub, keyid = generate_signing_key(
+            out_dir, name=name, allow_inside_git=allow_inside_git
+        )
+    except (SigningError, FileExistsError) as err:
+        err_console.print(f"[red]keygen refused:[/red] {err}")
+        raise typer.Exit(code=1) from err
+    trust_path = pub.with_name(f"{name}.trust.json")
+    entry = TrustStore.entry_for(pub.read_text(encoding="ascii"))
+    trust_path.write_text(_json.dumps({"version": 1, "keys": [entry]}, indent=2), encoding="utf-8")
+    console.print(f"Private key (keep secret, never commit): {priv}")
+    console.print(f"Public key: {pub}")
+    console.print(f"Trust store: {trust_path}")
+    console.print(f"Key id: {keyid}")
+
+
+@evidence_app.command("sign")
+def evidence_sign_command(
+    evidence_dir: Annotated[Path, typer.Argument(help="Assessment evidence directory")],
+    key: Annotated[Path, typer.Option("--key", help="Ed25519 private key (PEM)")],
+    source: Annotated[
+        Path | None,
+        typer.Option("--source", help="Analyzed source tree (Git commit and dirty state)"),
+    ] = None,
+    assessment_id: Annotated[str | None, typer.Option("--assessment-id")] = None,
+) -> None:
+    """Write evidence-manifest.dsse.json covering every file in EVIDENCE_DIR."""
+    from packages.core.evidence import (
+        ENVELOPE_FILENAME,
+        SigningError,
+        build_evidence_manifest,
+        load_private_key,
+        sign_manifest,
+        write_envelope,
+    )
+
+    if (evidence_dir / ENVELOPE_FILENAME).exists():
+        err_console.print(f"[red]{ENVELOPE_FILENAME} already exists; refusing to overwrite.[/red]")
+        raise typer.Exit(code=1)
+    try:
+        private_key = load_private_key(key)
+        manifest = build_evidence_manifest(
+            evidence_dir, assessment_id=assessment_id, source_path=source
+        )
+    except (SigningError, OSError, ValueError) as err:
+        err_console.print(f"[red]signing failed:[/red] {err}")
+        raise typer.Exit(code=1) from err
+    path = write_envelope(evidence_dir, sign_manifest(manifest, private_key))
+    git = manifest["subject"]["git"]
+    console.print(f"Signed {len(manifest['artifacts'])} artifacts -> {path}")
+    console.print(f"Source commit: {git['commit']}  dirty: {git['dirty']}  ({git['detection']})")
+    if git["dirty"] is not False:
+        console.print(
+            "[yellow]Warning: source tree is dirty or its state is unknown; "
+            "recorded as such.[/yellow]"
+        )
+
+
+@evidence_app.command("verify")
+def evidence_verify_command(
+    evidence_dir: Annotated[Path, typer.Argument(help="Assessment evidence directory")],
+    trust_store: Annotated[Path, typer.Option("--trust-store", help="Trusted public keys (JSON)")],
+    expected_assessment_id: Annotated[str | None, typer.Option("--expected-assessment-id")] = None,
+    expected_commit: Annotated[str | None, typer.Option("--expected-commit")] = None,
+    require_clean_source: Annotated[bool, typer.Option("--require-clean-source")] = False,
+    allow_unlisted_files: Annotated[bool, typer.Option("--allow-unlisted-files")] = False,
+    fmt: Annotated[str, typer.Option("--format", help="text|json")] = "text",
+) -> None:
+    """Verify signature, trust, manifest version, subject binding and artifact digests.
+
+    Exit code 0 only when the status is 'verified'.
+    """
+    import json as _json
+
+    from packages.core.evidence import TrustStore, verify_evidence_directory
+
+    try:
+        store = TrustStore.load(trust_store)
+    except (OSError, ValueError, KeyError) as err:
+        err_console.print(f"[red]cannot load trust store:[/red] {err}")
+        raise typer.Exit(code=2) from err
+    result = verify_evidence_directory(
+        evidence_dir,
+        store,
+        expected_assessment_id=expected_assessment_id,
+        expected_commit=expected_commit,
+        require_clean_source=require_clean_source,
+        allow_unlisted_files=allow_unlisted_files,
+    )
+    if fmt == "json":
+        typer.echo(_json.dumps(result.to_dict(), indent=2))
+    else:
+        colour = "green" if result.verified else "red"
+        console.print(f"[{colour}]signature verification: {result.status.value}[/{colour}]")
+        if result.keyid:
+            console.print(f"signing key: {result.keyid}")
+        for problem in result.problems:
+            console.print(f"  - {problem}")
+    raise typer.Exit(code=0 if result.verified else 1)
+
+
 if __name__ == "__main__":
     app()

@@ -63,3 +63,6 @@ go-benchmark-report.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Evidence signing private keys (generate outside the repository; never commit)
+*.key.pem
