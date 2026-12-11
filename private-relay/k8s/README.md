@@ -42,23 +42,53 @@ Kustomize-managed Kubernetes manifests deploying the verified Private-Relay v0.1
 
 ## Quick Start (PowerShell)
 
-### 1. Deploy Manifests & Provision Cryptographic Identities
+### 1. Deploy (reproducible, image pinned by commit)
 ```powershell
-kubectl apply -k k8s/
-kubectl wait -n private-relay --for=condition=complete job/private-relay-keygen --timeout=120s
+# From the repository root, context must be kind-private-relay (the script refuses otherwise).
+powershell -ExecutionPolicy Bypass -File private-relay/scripts/deploy-kind.ps1 -Build
+# or deploy an already built image:
+powershell -ExecutionPolicy Bypass -File private-relay/scripts/deploy-kind.ps1 -Image private-relay:git-<sha12>
+```
+The script runs `scripts/check_manifests.py`, loads the image into kind, renders `k8s/` with the
+image tag, removes only a *finished* keygen Job (Jobs are immutable), applies, waits for every
+rollout and verifies each relay container runs the expected image ID. It never deletes the
+namespace, Secrets, ConfigMaps or the cluster.
+
+On a fresh namespace the keygen Job creates the three relay Secrets and four relay ConfigMaps;
+relay pods start once those exist. On every later deploy the keygen Job logs
+`relay identities already provisioned (7/7)` and changes nothing.
+
+> Plain `kubectl apply -k k8s/` is also safe now: relay identity ConfigMaps are no longer part of
+> the kustomization (`configmaps.example.yaml` is reference only) and the keygen publisher is
+> create-only. It deploys the default `private-relay:v0.1` tag, though, so prefer the script.
+
+### 2. Verify three-hop circuits, denials, observability and NetworkPolicies
+```powershell
+powershell -ExecutionPolicy Bypass -File private-relay/scripts/validate-live-e2e.ps1 -Image private-relay:git-<sha12>
+powershell -ExecutionPolicy Bypass -File private-relay/scripts/validate-observability-netpol.ps1
 ```
 
-### 2. Restart Relays to Pick Up Final Keygen Secrets, Then Wait for Readiness
+### 3. Rotating relay identities (explicit, disruptive)
+Identities are never rotated implicitly. If keygen logs `partial identity set (n/7)` it refuses
+to run until the set is consistent. To rotate deliberately (all relays and the client config
+change together, so in-flight circuits are dropped):
 ```powershell
-kubectl rollout restart -n private-relay deployment/private-relay-exit deployment/private-relay-middle deployment/private-relay-entry
-kubectl wait -n private-relay --for=condition=available deployment --all --timeout=180s
+kubectl --context kind-private-relay -n private-relay delete secret private-relay-entry-secret private-relay-middle-secret private-relay-exit-secret
+kubectl --context kind-private-relay -n private-relay delete configmap private-relay-entry-config private-relay-middle-config private-relay-exit-config private-relay-client-config
+kubectl --context kind-private-relay -n private-relay delete job private-relay-keygen --ignore-not-found
+powershell -ExecutionPolicy Bypass -File private-relay/scripts/deploy-kind.ps1 -Image private-relay:git-<sha12>
+kubectl --context kind-private-relay -n private-relay rollout restart deployment/private-relay-exit deployment/private-relay-middle deployment/private-relay-entry
 ```
 
-### 3. Verify Three-Hop Circuit Execution
-```powershell
-kubectl wait -n private-relay --for=condition=complete job/private-relay-client --timeout=180s
-kubectl logs -n private-relay job/private-relay-client
-```
+### Troubleshooting
+| Symptom | Cause / fix |
+|---------|-------------|
+| Relay pod `ContainerCreating` with missing ConfigMap/Secret | Keygen has not completed: `kubectl -n private-relay logs job/private-relay-keygen -c publish-k8s-objects` |
+| Keygen exits 1 `partial identity set` | Some identity objects were deleted manually; complete the rotation procedure above |
+| Node `NotReady`, "container runtime is down" after Docker Desktop restart | `docker exec private-relay-control-plane systemctl restart containerd` |
+| `docker build` TLS handshake timeout | Docker Desktop's internal proxy drops handshakes intermittently; retry (never disable TLS verification) |
+| Validation refuses: relay not on expected image | Redeploy with `deploy-kind.ps1 -Image ...`; the check prevents validating a stale image |
+| Client Job fails with `waiting for link frame` | A hop is down (fail-closed by design); check `kubectl get pods`, readiness probes recover in ~5 s |
 
 ### 4. Access Prometheus & Grafana Locally
 ```powershell
@@ -69,7 +99,8 @@ kubectl port-forward -n private-relay svc/grafana 13000:3000
 # Grafana: http://127.0.0.1:13000 (service port 3000; local 13000 is the single documented default)
 ```
 
-### 5. Cleanup
+### 5. Cleanup (destructive)
 ```powershell
-kubectl delete -k k8s/
+# Deletes the namespace, including relay identities. Not needed for redeploys.
+kubectl --context kind-private-relay delete -k k8s/
 ```
