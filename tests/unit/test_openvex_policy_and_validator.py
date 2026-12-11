@@ -29,6 +29,7 @@ from packages.core.models.intelligence import (
 from packages.core.models.openvex import VEXJustification, VEXStatement, VEXStatus
 from packages.core.models.reachability import (
     CandidateVulnerableSymbol,
+    CodeLocation,
     DependencySymbolResolutionStatus,
     EntryPoint,
     ReachabilityResult,
@@ -37,7 +38,6 @@ from packages.core.models.reachability import (
     SymbolConfidence,
     SymbolSource,
     UnresolvedCall,
-    CodeLocation,
 )
 from packages.core.policies.vex_policy import evaluate_vex_policy
 
@@ -324,3 +324,18 @@ def test_runtime_observation_yields_affected_without_static_path() -> None:
     )
     assert res.decisions[0].decided_status == VEXStatus.AFFECTED
     assert res.decisions[0].decision_rule == "RULE_03_RUNTIME_OBSERVATION"
+
+
+@pytest.mark.unit
+def test_ai_generated_manifest_entries_are_never_complete() -> None:
+    """AI/patch-derived manifests must not be able to unlock not_affected on their own."""
+    import inspect
+
+    from packages.core.engines.ai_intelligence import orchestrator
+    from packages.core.models.reachability import SymbolPackageTarget, VulnerabilitySymbolEntry
+
+    assert 'coverage="unknown"' in inspect.getsource(orchestrator)
+    entry = VulnerabilitySymbolEntry(
+        vulnerability_id="CVE-X", package=SymbolPackageTarget(ecosystem="pypi", name="x")
+    )
+    assert entry.coverage == "unknown"

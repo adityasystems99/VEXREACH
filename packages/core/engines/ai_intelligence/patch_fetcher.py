@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -22,6 +23,7 @@ _GITHUB_PR_RE = re.compile(
     r"^https://github\.com/(?P<owner>[A-Za-z0-9_.\-]+)/(?P<repo>[A-Za-z0-9_.\-]+)/pull/(?P<num>\d+)(?:\.diff|\.patch)?/?$"
 )
 _LOCAL_PATCH_SUFFIXES = (".diff", ".patch")
+_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 
 
 @dataclass(frozen=True)
@@ -150,7 +152,13 @@ class PatchFetcher:
         )
 
     def fetch_url(self, url: str) -> PatchFetchResult:
-        """Fetch an upstream patch diff from an allowlisted HTTPS URL with size caps."""
+        """Fetch an upstream patch diff from an allowlisted HTTPS URL with size caps.
+
+        At most one redirect is followed, and only to another allowlisted HTTPS URL. Only an
+        HTTP 200 response is accepted as patch content; any other status (including a second
+        redirect) fails closed. The whole fetch, including the body stream, is bounded by
+        ``patch_fetch_timeout_seconds`` in addition to the per-operation httpx timeouts.
+        """
         ok, err = self.validate_url(url)
         if not ok:
             return PatchFetchResult(
@@ -159,9 +167,10 @@ class PatchFetcher:
                 warning=err,
             )
 
+        deadline = time.monotonic() + self._settings.patch_fetch_timeout_seconds
         try:
             with self._client.stream("GET", url) as resp:
-                if resp.status_code in {301, 302, 303, 307, 308}:
+                if resp.status_code in _REDIRECT_CODES:
                     loc = resp.headers.get("location", "")
                     loc_ok, loc_err = self.validate_url(loc)
                     if not loc_ok:
@@ -170,15 +179,8 @@ class PatchFetcher:
                             fetch_status=PatchFetchStatus.BLOCKED_UNTRUSTED_URL,
                             warning=f"Redirect rejected ({loc_err})",
                         )
-                    return self._fetch_direct(loc, original_ref=url)
-
-                if resp.status_code >= 400:
-                    return PatchFetchResult(
-                        source_ref=url,
-                        fetch_status=PatchFetchStatus.FETCH_ERROR,
-                        warning=f"Upstream patch HTTP {resp.status_code} for {url}",
-                    )
-                return self._read_bounded_stream(resp, source_ref=url)
+                    return self._fetch_direct(loc, original_ref=url, deadline=deadline)
+                return self._accept_response(resp, source_ref=url, deadline=deadline)
         except httpx.HTTPError as exc:
             return PatchFetchResult(
                 source_ref=url,
@@ -186,23 +188,48 @@ class PatchFetcher:
                 warning=f"Patch fetch network error for {url}: {exc}",
             )
 
-    def _fetch_direct(self, url: str, *, original_ref: str) -> PatchFetchResult:
+    def _fetch_direct(self, url: str, *, original_ref: str, deadline: float) -> PatchFetchResult:
         with self._client.stream("GET", url) as resp:
-            if resp.status_code >= 400:
+            if resp.status_code in _REDIRECT_CODES:
                 return PatchFetchResult(
                     source_ref=original_ref,
-                    fetch_status=PatchFetchStatus.FETCH_ERROR,
-                    warning=f"Upstream patch HTTP {resp.status_code} on redirect {url}",
+                    fetch_status=PatchFetchStatus.BLOCKED_UNTRUSTED_URL,
+                    warning="Redirect chain rejected: at most one redirect is followed.",
                 )
-            return self._read_bounded_stream(resp, source_ref=original_ref)
+            return self._accept_response(resp, source_ref=original_ref, deadline=deadline)
+
+    def _accept_response(
+        self, resp: httpx.Response, *, source_ref: str, deadline: float
+    ) -> PatchFetchResult:
+        if resp.status_code != 200:
+            return PatchFetchResult(
+                source_ref=source_ref,
+                fetch_status=PatchFetchStatus.FETCH_ERROR,
+                warning=f"Upstream patch HTTP {resp.status_code}; only 200 is accepted.",
+            )
+        limit = self._settings.patch_max_bytes
+        declared = resp.headers.get("content-length")
+        if declared is not None and declared.isdigit() and int(declared) > limit:
+            return PatchFetchResult(
+                source_ref=source_ref,
+                fetch_status=PatchFetchStatus.SIZE_LIMIT_EXCEEDED,
+                warning=f"Declared Content-Length {declared} exceeds {limit} bytes.",
+            )
+        return self._read_bounded_stream(resp, source_ref=source_ref, deadline=deadline)
 
     def _read_bounded_stream(
-        self, resp: httpx.Response, *, source_ref: str
+        self, resp: httpx.Response, *, source_ref: str, deadline: float | None = None
     ) -> PatchFetchResult:
         chunks: list[bytes] = []
         total = 0
         limit = self._settings.patch_max_bytes
         for chunk in resp.iter_bytes():
+            if deadline is not None and time.monotonic() > deadline:
+                return PatchFetchResult(
+                    source_ref=source_ref,
+                    fetch_status=PatchFetchStatus.FETCH_ERROR,
+                    warning="Upstream patch download exceeded the total fetch deadline.",
+                )
             total += len(chunk)
             if total > limit:
                 return PatchFetchResult(

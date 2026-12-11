@@ -61,7 +61,7 @@ def test_call_graph_cycles_path_limit_and_depth_cutoff() -> None:
     cg = PythonCallGraph()
     loc = CodeLocation(file="m.py", line=1)
     for nid in ("entry", "a", "b", "c", "target"):
-        cg.add_node(CallGraphNode(node_id=nid, module="m", qualified_name=nid, node_type="function"))
+        cg.add_node(_fn_node(nid))
 
     # Cyclic edges + deeper path entry -> a -> b -> c -> target
     cg.add_edge(caller="entry", callee="a", resolution_method="direct", location=loc)
@@ -128,18 +128,24 @@ def test_entry_point_detectors_and_missing_entry_diagnostics(tmp_path: Path) -> 
     assert any(d.code == "CONFIGURED_ENTRY_POINT_NOT_FOUND" for d in ep_res.diagnostics)
 
 
+def _fn_node(nid: str):  # type: ignore[no-untyped-def]
+    from packages.core.models.reachability import CallGraphNode
+
+    return CallGraphNode(node_id=nid, module="m", qualified_name=nid, node_type="function")
+
+
 def _dense_layered_graph(layers: int, width: int) -> PythonCallGraph:
     """Complete bipartite layers: width**layers simple paths from 'entry' to the last layer."""
     from packages.core.models.reachability import CallGraphNode
 
     cg = PythonCallGraph()
     loc = CodeLocation(file="m.py", line=1)
-    cg.add_node(CallGraphNode(node_id="entry", module="m", qualified_name="entry", node_type="function"))
+    cg.add_node(_fn_node("entry"))
     prev = ["entry"]
     for layer in range(layers):
         cur = [f"l{layer}_{i}" for i in range(width)]
         for nid in cur:
-            cg.add_node(CallGraphNode(node_id=nid, module="m", qualified_name=nid, node_type="function"))
+            cg.add_node(_fn_node(nid))
         for a in prev:
             for b in cur:
                 cg.add_edge(caller=a, callee=b, resolution_method="direct", location=loc)
@@ -155,7 +161,7 @@ def test_find_paths_unreachable_target_in_dense_graph_is_linear() -> None:
     from packages.core.models.reachability import CallGraphNode
 
     cg = _dense_layered_graph(layers=12, width=6)  # ~2e9 simple paths
-    cg.add_node(CallGraphNode(node_id="isolated", module="m", qualified_name="isolated", node_type="function"))
+    cg.add_node(_fn_node("isolated"))
     start = _time.monotonic()
     res = cg.find_paths(["entry"], "isolated", max_depth=15, max_paths=50)
     assert _time.monotonic() - start < 2.0
@@ -172,7 +178,7 @@ def test_find_paths_budget_exhaustion_keeps_shortest_path_and_flags_truncation()
 
     cg = _dense_layered_graph(layers=10, width=5)
     loc = CodeLocation(file="m.py", line=1)
-    cg.add_node(CallGraphNode(node_id="sink", module="m", qualified_name="sink", node_type="function"))
+    cg.add_node(_fn_node("sink"))
     for i in range(5):
         cg.add_edge(caller=f"l9_{i}", callee="sink", resolution_method="direct", location=loc)
 

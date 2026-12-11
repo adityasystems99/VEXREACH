@@ -223,7 +223,13 @@ class Settings(BaseSettings):
         description="Maximum upstream patch diff size permitted (2MB)",
     )
     patch_allowed_hosts: list[str] = Field(
-        default_factory=lambda: ["github.com", "api.github.com", "raw.githubusercontent.com"],
+        default_factory=lambda: [
+            "github.com",
+            "api.github.com",
+            "raw.githubusercontent.com",
+            # github.com/<o>/<r>/commit/<sha>.diff redirects here (GitHub-owned).
+            "patch-diff.githubusercontent.com",
+        ],
         description="Allowlisted HTTPS hosts permitted for automated upstream patch retrieval",
     )
 

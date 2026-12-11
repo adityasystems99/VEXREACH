@@ -318,6 +318,11 @@ class AISecurityIntelligenceOrchestrator:
                         import_names=import_roots,
                     ),
                     symbols=val_result.accepted,
+                    # Automatically generated candidates are never a complete assertion: a
+                    # patch/LLM can miss vulnerable symbols. Only a human-curated manifest may
+                    # declare coverage="complete", which the OpenVEX policy requires before
+                    # emitting not_affected.
+                    coverage="unknown",
                 )
             )
 

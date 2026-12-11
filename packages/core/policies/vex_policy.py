@@ -426,8 +426,8 @@ def _candidate_manifest_blockers(reach_list: list[ReachabilityResult]) -> list[s
     declared = {r.candidate_symbols_declared for r in reach_list}
     if len(declared) != 1 or None in declared or declared != {len(reach_list)}:
         blockers.append(
-            f"Candidate symbol accounting mismatch: manifest declared {sorted(d for d in declared if d is not None)} "
-            f"symbol(s) but {len(reach_list)} reachability result(s) were produced."
+            "Candidate symbol accounting mismatch: manifest declared "
+            f"{sorted(d for d in declared if d is not None)} symbol(s) but {len(reach_list)} reachability result(s) were produced."
         )
     untrusted = sorted(
         r.candidate_symbol.qualified_name

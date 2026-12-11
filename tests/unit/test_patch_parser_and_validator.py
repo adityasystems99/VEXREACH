@@ -181,3 +181,62 @@ def test_deterministic_validator_blocks_hallucinated_and_cross_package_symbols()
     assert cand.confidence == SymbolConfidence.MEDIUM
     assert cand.evidence is not None
     assert cand.evidence.verified_by_deterministic_check is False
+
+
+@pytest.mark.unit
+def test_patch_fetcher_rejects_redirect_chains_non_200_and_slow_drip() -> None:
+    """Regression: a second redirect's body was previously accepted as RETRIEVED patch content."""
+    import time as _time
+
+    good = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("chain.diff"):
+            return httpx.Response(302, headers={"location": "https://raw.githubusercontent.com/hop2"})
+        if url.endswith("/hop2"):
+            return httpx.Response(302, headers={"location": "https://raw.githubusercontent.com/hop3"},
+                                  text="<html>redirect body</html>")
+        if url.endswith("one_hop.diff"):
+            return httpx.Response(302, headers={"location": "https://patch-diff.githubusercontent.com/raw/x.diff"})
+        if url.endswith("/raw/x.diff"):
+            return httpx.Response(200, text=good)
+        if url.endswith("nocontent.diff"):
+            return httpx.Response(204)
+        if url.endswith("declared_big.diff"):
+            return httpx.Response(200, headers={"content-length": "999999999"}, content=b"")
+        if url.endswith("slow.diff"):
+            def drip():
+                for _ in range(50):
+                    _time.sleep(0.05)
+                    yield b"+x\n"
+            return httpx.Response(200, content=drip())
+        return httpx.Response(404)
+
+    fetcher = PatchFetcher(
+        settings=Settings(patch_max_bytes=4096, patch_fetch_timeout_seconds=1.0),
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    base = "https://github.com/psf/requests/commit/"
+
+    chain = fetcher.fetch_url(base + "chain.diff")
+    assert chain.fetch_status == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
+    assert chain.patch_text is None and chain.patch_sha256 is None
+
+    one = fetcher.fetch_url(base + "one_hop.diff")
+    assert one.fetch_status == PatchFetchStatus.RETRIEVED
+    assert one.patch_text == good
+
+    for name in ("nocontent.diff", "missing.diff"):
+        res = fetcher.fetch_url(base + name)
+        assert res.fetch_status == PatchFetchStatus.FETCH_ERROR
+        assert res.patch_text is None
+
+    big = fetcher.fetch_url(base + "declared_big.diff")
+    assert big.fetch_status == PatchFetchStatus.SIZE_LIMIT_EXCEEDED
+
+    start = _time.monotonic()
+    slow = fetcher.fetch_url(base + "slow.diff")
+    assert slow.fetch_status == PatchFetchStatus.FETCH_ERROR
+    assert "deadline" in (slow.warning or "")
+    assert _time.monotonic() - start < 2.0

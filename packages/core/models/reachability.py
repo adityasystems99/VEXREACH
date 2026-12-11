@@ -311,7 +311,7 @@ class ReachabilityResult(VEXReachBaseModel):
     candidate_symbols_declared: int | None = Field(
         default=None,
         ge=0,
-        description="Number of candidate symbols the manifest entry declared for this vulnerability.",
+        description="Candidate symbols the manifest entry declared for this vulnerability.",
     )
 
 
