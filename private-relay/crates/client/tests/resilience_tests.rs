@@ -577,7 +577,14 @@ async fn resilience_entry_exit_restart_mid_request_and_abrupt_client_disconnect(
     tokio::time::sleep(Duration::from_millis(80)).await;
     ehandle.shutdown().await;
     assert!(inflight_entry.await.unwrap().is_err());
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Teardown propagates asynchronously from the dropped entry link; wait (bounded) for it
+    // instead of assuming a fixed delay. The requirement is unchanged: exactly zero circuits.
+    let cleanup_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while (mhandle.active_circuit_count() != 0 || xhandle2.active_circuit_count() != 0)
+        && tokio::time::Instant::now() < cleanup_deadline
+    {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     assert_eq!(mhandle.active_circuit_count(), 0);
     assert_eq!(xhandle2.active_circuit_count(), 0);
 
