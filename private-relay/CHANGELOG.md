@@ -2,6 +2,13 @@
 
 All notable architectural, protocol, and implementation milestones are recorded chronologically here.
 
+## `[Unreleased]` — 2026-12-11 (Integrated hardening)
+- **Security:** snow 0.9.6 → 0.9.7 (RUSTSEC-2026-0626); yanked serde/pin-project-lite replaced; `.cargo/audit.toml` + `rust-toolchain.toml` (stable 1.93.1) added.
+- **Security:** exit test exceptions require an explicit allowlist; `fd00:ec2::254` always denied; `DestinationPolicy::evaluate`/`validate_resolved`; new `private_relay_destination_denials_total{reason}` metric.
+- **Kubernetes:** Grafana credentials moved to a locally generated Secret; panel 4 renamed "Relay Process Uptime"; single port-forward `13000:3000`.
+- **Build:** intelligence crate added to the Dockerfile dependency-caching stage.
+- **Verification:** `scripts/validate-live-e2e.ps1`, `scripts/validate-observability-netpol.ps1`; 89/89 workspace tests.
+
 ## `[0.3.0]` — 2026-11-28 (Security Assurance & Operational Hardening)
 - **Track 1 — Cryptographic Key Lifecycle & Memory Safety:** Implemented `ZeroizingCryptoResolver` (`crates/crypto/src/keys.rs`) wrapping all `snow` DH/Cipher/Hash primitives with `Drop`-based scrub; wired into `HopHandshakeInitiator`/`HopHandshakeResponder` (`hop.rs`) and `LinkInitiator`/`LinkResponder` (`link.rs`); wrapped all transient plaintext buffers (`pt`, `inner_bytes`, `body`, `payload`, `padding`) in `Zeroizing<Vec<u8>>`; fixed `without_inline_secret` bug (correctly calls `zeroize()` now); added `MAX_CONFIG_TOML_BYTES = 524288` guard across all `from_toml_str` paths; added `decode_hex_32_zeroizing`; added `Drop for MessageReassembler` zeroing buffer; added `scrub_private_key`/`read_bounded_toml_file` to CLI; added `[REDACTED]` Debug for `StaticKeypair` ([docs/V03_CRYPTO_KEY_LIFECYCLE_REPORT.md](./docs/V03_CRYPTO_KEY_LIFECYCLE_REPORT.md)).
 - **Track 2 — Extended Fuzzing & Adversarial Testing:** Expanded all 6 fuzz targets with adversarial seeds (unclosed-quote TOML, invalid escape `\z`, type mismatch canaries, `512 KiB` OOM guard, `usize::MAX --data-bytes`, `600 KiB` DestServerConfig, boundary control cell encodings); executed `2,000,048` total offline fuzz executions with `0` failures ([docs/V03_ADVANCED_FUZZING_REPORT.md](./docs/V03_ADVANCED_FUZZING_REPORT.md)).
