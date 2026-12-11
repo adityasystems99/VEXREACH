@@ -9,3 +9,4 @@ k8s/generated/
 # Locally generated Kubernetes secrets / credentials
 k8s/*.secret.yaml
 *.env
+evidence/
