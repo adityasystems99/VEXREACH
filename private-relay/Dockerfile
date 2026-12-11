@@ -46,6 +46,12 @@ RUN find crates -name "*.rs" -exec touch {} + && \
 # 3. Minimal non-root Debian slim runtime stage (zero Rust toolchains, compilers, or keys).
 FROM debian:bookworm-slim AS runtime
 
+# Apply pending Debian security updates on top of the base image (Trivy 2026-12-11 found fixed
+# HIGH/CRITICAL CVEs in glibc, util-linux, PAM, zlib and zstd). No packages are added.
+RUN apt-get update && \
+    apt-get -y upgrade --no-install-recommends && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --gid 10001 relay && \
     useradd --uid 10001 --gid 10001 --shell /usr/sbin/nologin --no-create-home relay && \
     mkdir -p /app /cfg /cfg/entry /cfg/middle /cfg/exit /cfg/client && \
