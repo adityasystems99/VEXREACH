@@ -3,6 +3,7 @@
 All notable architectural, protocol, and implementation milestones are recorded chronologically here.
 
 ## `[Unreleased]` — 2026-12-11 (Integrated hardening)
+- **Phase 2:** runtime image runs `apt-get upgrade`; `validate-live-e2e.ps1 -Image` pins the image ID and adds three exit denial probes; compose image overridable via `PRIVATE_RELAY_IMAGE`; resilience test waits boundedly for circuit teardown.
 - **Security:** snow 0.9.6 → 0.9.7 (RUSTSEC-2026-0626); yanked serde/pin-project-lite replaced; `.cargo/audit.toml` + `rust-toolchain.toml` (stable 1.93.1) added.
 - **Security:** exit test exceptions require an explicit allowlist; `fd00:ec2::254` always denied; `DestinationPolicy::evaluate`/`validate_resolved`; new `private_relay_destination_denials_total{reason}` metric.
 - **Kubernetes:** Grafana credentials moved to a locally generated Secret; panel 4 renamed "Relay Process Uptime"; single port-forward `13000:3000`.

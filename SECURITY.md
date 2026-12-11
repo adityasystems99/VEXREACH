@@ -36,5 +36,5 @@ Tested guarantees (see `AGENTS.md` §3 and `docs/reports/2026-12-11-INTEGRATED_H
 Non-guarantees:
 - No independent external security audit has been performed.
 - Static reachability does not prove exploitability; absence of a path is only claimed within the supported analysis subset.
-- SHA-256 evidence hashes provide integrity checking, not authenticity, immutability or non-repudiation.
+- SHA-256 evidence hashes alone provide integrity checking only. `vexreach evidence sign|verify` (ADR-007) adds authenticity against a verifier-supplied trust store; it does not make storage immutable, does not provide trusted timestamps, and offers no protection if the signing key or trust store is compromised.
 - Private Relay does not resist global passive traffic correlation or colluding relays and is not production-ready.
