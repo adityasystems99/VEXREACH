@@ -63,8 +63,10 @@ kubectl logs -n private-relay job/private-relay-client
 ### 4. Access Prometheus & Grafana Locally
 ```powershell
 kubectl port-forward -n private-relay svc/prometheus 19090:9090
+# One-time: provision Grafana admin credentials (random, never committed)
+pwsh scripts/new-grafana-admin-secret.ps1 -ShowPassword
 kubectl port-forward -n private-relay svc/grafana 13000:3000
-# Grafana credentials: admin / private-relay-local
+# Grafana: http://127.0.0.1:13000 (service port 3000; local 13000 is the single documented default)
 ```
 
 ### 5. Cleanup

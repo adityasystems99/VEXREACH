@@ -36,10 +36,19 @@ spec:
           image: grafana/grafana:11.1.0
           imagePullPolicy: IfNotPresent
           env:
+            # Credentials come from a locally provisioned Secret that is NEVER committed.
+            # Create it with: pwsh scripts/new-grafana-admin-secret.ps1
+            # (see k8s/grafana-admin-secret.example.yaml). The pod will not start without it.
             - name: GF_SECURITY_ADMIN_USER
-              value: "admin"
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: admin-user
             - name: GF_SECURITY_ADMIN_PASSWORD
-              value: "private-relay-local"
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: admin-password
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
             - name: GF_PATHS_DATA
@@ -215,7 +224,8 @@ data:
           "targets": [{ "expr": "sum(private_relay_ssrf_denials_total)", "legendFormat": "SSRF Blocked" }]
         },
         {
-          "title": "4. Relay Restarts & Uptime (seconds)",
+          "title": "4. Relay Process Uptime (seconds)",
+          "description": "Seconds since each relay process started. A drop to near zero indicates a process restart, but this panel is NOT a restart counter: pod rescheduling creates new series and scrape gaps can hide short-lived processes. Authoritative restart counts require kube-state-metrics (kube_pod_container_status_restarts_total), which this stack does not deploy; use `kubectl get pods -n private-relay` RESTARTS column.",
           "type": "stat",
           "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },

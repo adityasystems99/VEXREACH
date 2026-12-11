@@ -340,8 +340,9 @@ kubectl apply -f k8s/network-policy.yaml
 # Port-forward Prometheus
 kubectl -n private-relay port-forward svc/prometheus 9090:9090
 
-# Port-forward Grafana
-kubectl -n private-relay port-forward svc/grafana 3000:3000
+# Provision Grafana admin credentials (random, never committed), then port-forward
+pwsh scripts/new-grafana-admin-secret.ps1 -ShowPassword
+kubectl -n private-relay port-forward svc/grafana 13000:3000   # http://127.0.0.1:13000
 ```
 
 **Kubernetes verification results (v0.3):**
