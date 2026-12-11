@@ -18,6 +18,13 @@
     * Prometheus is queried through `kubectl exec` inside the Prometheus pod, so the
       result reflects what Prometheus actually scraped through the NetworkPolicies.
 
+    * -Image pins the client Job image and requires every running relay container to report
+      that same image ID, so an older cached image cannot be validated by accident.
+    * Denial probes (enabled by default) send requests for non-allowlisted destinations
+      (cloud-metadata literal 169.254.169.254, loopback, and an unlisted port on the allowlisted
+      host). The exit relay rejects them by policy before any connection is attempted; each must
+      fail and move private_relay_destination_denials_total{reason="not_allowlisted"} by exactly 1.
+
   Exit code: 0 when every request succeeded and every exact-delta check passed, 1 otherwise.
 
 .EXAMPLE
@@ -30,7 +37,11 @@ param(
     [string]$Namespace = 'private-relay',
     [ValidateRange(1, 50)][int]$Requests = 5,
     [ValidateRange(10, 600)][int]$JobTimeoutSeconds = 120,
-    [string]$EvidenceRoot
+    [string]$EvidenceRoot,
+    # Image reference for client Jobs, e.g. private-relay:git-<sha>. When set, every relay
+    # Deployment container must already be running exactly this image.
+    [string]$Image,
+    [switch]$SkipDenialProbes
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
@@ -116,6 +127,42 @@ foreach ($p in ((Invoke-Kubectl -n $Namespace get pods -o json) -join "`n" | Con
 }
 $before = Get-MetricSnapshot
 
+function Get-DenialSnapshot {
+    $snap = @{}
+    foreach ($r in (Invoke-PromQuery 'max by (role, reason) (private_relay_destination_denials_total)')) {
+        $snap["$($r.metric.role)|$($r.metric.reason)"] = [double]$r.value[1]
+    }
+    return $snap
+}
+
+# ---- 3a. Deployed image identity -------------------------------------------------------
+$imageRows = @()
+$imageMismatch = $false
+$expectedImageId = $null
+if ($Image) {
+    $nodeName = (Invoke-Kubectl get nodes -o jsonpath='{.items[0].metadata.name}').Trim()
+    $expectedImageId = ((& docker exec $nodeName crictl inspecti -o go-template --template '{{.status.id}}' "docker.io/library/$Image") -join '').Trim()
+    if (-not $expectedImageId) { throw "Image $Image is not loaded on node $nodeName." }
+}
+foreach ($p in ((Invoke-Kubectl -n $Namespace get pods -l app.kubernetes.io/name=private-relay -o json) -join "`n" | ConvertFrom-Json).items) {
+    if ($p.status.phase -ne 'Running') { continue }
+    if (@('entry', 'middle', 'exit', 'destination') -notcontains $p.metadata.labels.'app.kubernetes.io/component') { continue }
+    foreach ($cs in $p.status.containerStatuses) {
+        $ok = $true
+        if ($Image) { $ok = ($cs.image -match [regex]::Escape($Image) + '$') -and ($cs.imageID -match [regex]::Escape($expectedImageId)) }
+        if (-not $ok) { $imageMismatch = $true }
+        $imageRows += [pscustomobject]@{
+            component = $p.metadata.labels.'app.kubernetes.io/component'
+            image = $cs.image; image_id = $cs.imageID; matches_expected = $ok
+        }
+    }
+}
+if ($imageMismatch) {
+    $imageRows | Format-Table -AutoSize | Out-String | Write-Host
+    throw "Refusing to validate: not every relay container runs $Image ($expectedImageId)."
+}
+$denialsBefore = Get-DenialSnapshot
+
 # ---- 4. Sequential requests --------------------------------------------------------------
 $template = Get-Content -Raw (Join-Path $relayRoot 'k8s/client-job.yaml')
 $results = @()
@@ -124,6 +171,7 @@ for ($i = 1; $i -le $Requests; $i++) {
     $jobName = "pr-e2e-$($runId.ToLower())-$i"
     $manifest = $template `
         -replace '(?m)^  name: private-relay-client\s*$', "  name: $jobName" `
+        -replace 'image: private-relay:\S+', $(if ($Image) { "image: $Image" } else { '$0' }) `
         -replace 'backoffLimit: \d+', 'backoffLimit: 0' `
         -replace 'restartPolicy: OnFailure', 'restartPolicy: Never'
     $manifestPath = Join-Path $evidenceDir "$jobName.yaml"
@@ -188,6 +236,54 @@ for ($i = 1; $i -le $Requests; $i++) {
     }
 }
 
+# ---- 4b. Destination denial probes ---------------------------------------------------------
+$probeRows = @()
+if (-not $SkipDenialProbes -and -not $aborted) {
+    $probes = @(
+        @{ name = 'metadata'; url = 'http://169.254.169.254/latest/meta-data/' },
+        @{ name = 'loopback'; url = 'http://127.0.0.1:9091/metrics' },
+        @{ name = 'unlisted-port'; url = 'http://private-relay-destination.private-relay.svc.cluster.local:9001/health' }
+    )
+    foreach ($pr in $probes) {
+        $jobName = "pr-deny-$($runId.ToLower())-$($pr.name)"
+        $manifest = $template `
+            -replace '(?m)^  name: private-relay-client\s*$', "  name: $jobName" `
+            -replace 'backoffLimit: \d+', 'backoffLimit: 0' `
+            -replace 'restartPolicy: OnFailure', 'restartPolicy: Never' `
+            -replace 'http://private-relay-destination\.private-relay\.svc\.cluster\.local:9000/health', $pr.url
+        if ($Image) { $manifest = $manifest -replace 'image: private-relay:\S+', "image: $Image" }
+        $manifestPath = Join-Path $evidenceDir "$jobName.yaml"
+        Set-Content -Path $manifestPath -Value $manifest -Encoding utf8
+        $start = Get-Date
+        Invoke-Kubectl apply -f $manifestPath | Out-Null
+        $state = 'Timeout'
+        while (((Get-Date) - $start).TotalSeconds -lt $JobTimeoutSeconds) {
+            $job = (Invoke-Kubectl -n $Namespace get job $jobName -o json) -join "`n" | ConvertFrom-Json
+            $conds = @()
+            if ($job.status.PSObject.Properties.Name -contains 'conditions') { $conds = @($job.status.conditions) }
+            if ($conds | Where-Object { $_.type -eq 'Complete' -and $_.status -eq 'True' }) { $state = 'Complete'; break }
+            if ($conds | Where-Object { $_.type -eq 'Failed' -and $_.status -eq 'True' }) { $state = 'Failed'; break }
+            Start-Sleep -Milliseconds 500
+        }
+        $podJson = (Invoke-Kubectl -n $Namespace get pods -l "job-name=$jobName" -o json) -join "`n" | ConvertFrom-Json
+        $logs = ''
+        if ($podJson.items.Count -gt 0) {
+            $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            $logs = (& kubectl --context $Context -n $Namespace logs $podJson.items[0].metadata.name 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            $ErrorActionPreference = $prevEap
+        }
+        $clean = Protect-Log $logs
+        Set-Content -Path (Join-Path $evidenceDir "$jobName.log") -Value $clean -Encoding utf8
+        $probeRows += [pscustomobject]@{
+            probe = $pr.name; job_state = $state
+            policy_denied_in_log = [bool]($clean -match '(?i)policy|denied|not allowed')
+            leaked_http_200 = [bool]($clean -match 'HTTP/[0-9.]+ 200')
+        }
+        Invoke-Kubectl -n $Namespace delete job $jobName --wait=false | Out-Null
+    }
+}
+$denied = @($probeRows).Count
+
 # ---- 5. Wait for scrapes to cover the run (bounded) ---------------------------------------
 $completed = @($results | Where-Object { $_.job_state -eq 'Complete' }).Count
 $after = $null
@@ -196,10 +292,11 @@ Start-Sleep -Seconds 12   # > 2 x 5s scrape_interval
 do {
     $after = Get-MetricSnapshot
     $seen = $after['private_relay_requests_total|exit'] - $before['private_relay_requests_total|exit']
-    if ($seen -ge $completed) { break }
+    if ($seen -ge ($completed + $denied)) { break }
     Start-Sleep -Seconds 5
 } while ((Get-Date) -lt $deadline)
 $targetsAfter = Get-ScrapeTargets
+$denialsAfter = Get-DenialSnapshot
 
 # ---- 6. Delta evaluation against actual metric semantics ---------------------------------
 $resetRoles = @()
@@ -208,18 +305,19 @@ foreach ($role in 'entry', 'middle', 'exit') {
     if ($before.ContainsKey($k) -and $after.ContainsKey($k) -and $after[$k] -lt $before[$k]) { $resetRoles += $role }
 }
 
-# Expected per successful request: exactly one exit request, success, latency observation,
+# Expected per successful request (denial probes add one request/failure/circuit each): exactly one exit request, success, latency observation,
 # and one circuit created on each hop. Readiness probes perform Noise link handshakes only and
 # do not create circuits or requests, so these deltas are expected to be exact.
 $checks = @(
-    @{ metric = 'private_relay_requests_total'; role = 'exit'; expected = $completed },
+    @{ metric = 'private_relay_requests_total'; role = 'exit'; expected = $completed + $denied },
     @{ metric = 'private_relay_requests_success_total'; role = 'exit'; expected = $completed },
-    @{ metric = 'private_relay_requests_failed_total'; role = 'exit'; expected = 0 },
-    @{ metric = 'private_relay_request_duration_seconds_count'; role = 'exit'; expected = $completed },
-    @{ metric = 'private_relay_circuits_created_total'; role = 'entry'; expected = $completed },
-    @{ metric = 'private_relay_circuits_created_total'; role = 'middle'; expected = $completed },
-    @{ metric = 'private_relay_circuits_created_total'; role = 'exit'; expected = $completed },
-    @{ metric = 'private_relay_ssrf_denials_total'; role = 'exit'; expected = 0 }
+    @{ metric = 'private_relay_requests_failed_total'; role = 'exit'; expected = $denied },
+    # Latency is observed for every finished exit request, including policy denials.
+    @{ metric = 'private_relay_request_duration_seconds_count'; role = 'exit'; expected = $completed + $denied },
+    @{ metric = 'private_relay_circuits_created_total'; role = 'entry'; expected = $completed + $denied },
+    @{ metric = 'private_relay_circuits_created_total'; role = 'middle'; expected = $completed + $denied },
+    @{ metric = 'private_relay_circuits_created_total'; role = 'exit'; expected = $completed + $denied },
+    @{ metric = 'private_relay_ssrf_denials_total'; role = 'exit'; expected = $denied }
 )
 $deltaRows = @()
 foreach ($c in $checks) {
@@ -235,6 +333,21 @@ foreach ($c in $checks) {
         expected = $c.expected; status = $status
     }
 }
+foreach ($reason in 'not_allowlisted', 'address_range', 'malformed') {
+    $k = "exit|$reason"
+    $b = $denialsBefore[$k]; $a = $denialsAfter[$k]
+    $exp = if ($reason -eq 'not_allowlisted') { $denied } else { 0 }
+    $status = 'PASS'
+    if ($null -eq $b -or $null -eq $a) { $status = 'NO_DATA' }
+    elseif ($resetRoles -contains 'exit') { $status = 'INVALID_COUNTER_RESET' }
+    elseif (($a - $b) -ne $exp) { $status = 'MISMATCH' }
+    $deltaRows += [pscustomobject]@{
+        metric = "private_relay_destination_denials_total{reason=$reason}"; role = 'exit'; before = $b; after = $a
+        delta = if ($null -ne $a -and $null -ne $b) { $a - $b } else { $null }
+        expected = $exp; status = $status
+    }
+}
+
 # Circuit cleanup: destroyed delta is informational (destroy is asynchronous after close).
 $cleanup = foreach ($role in 'entry', 'middle', 'exit') {
     [pscustomobject]@{
@@ -256,7 +369,8 @@ $relayRestartDelta = foreach ($name in $restartsBefore.Keys) {
 
 $allOk = (-not $aborted) -and ($completed -eq $Requests) -and
     (@($results | Where-Object { $_.http_status -notmatch '^HTTP/[0-9.]+ 200( |$)' }).Count -eq 0) -and
-    (@($deltaRows | Where-Object { $_.status -ne 'PASS' }).Count -eq 0)
+    (@($deltaRows | Where-Object { $_.status -ne 'PASS' }).Count -eq 0) -and
+    (@($probeRows | Where-Object { $_.job_state -ne 'Failed' -or $_.leaked_http_200 }).Count -eq 0)
 
 $summary = [pscustomobject]@{
     run_id              = $runId
@@ -265,6 +379,10 @@ $summary = [pscustomobject]@{
     requests_completed  = $completed
     aborted             = $aborted
     requests            = $results
+    image               = $Image
+    expected_image_id   = $expectedImageId
+    relay_images        = $imageRows
+    denial_probes       = $probeRows
     scrape_targets_before = $targetsBefore
     scrape_targets_after  = $targetsAfter
     counter_resets      = $resetRoles
@@ -279,6 +397,8 @@ $summary | ConvertTo-Json -Depth 6 | Set-Content -Path $summaryPath -Encoding ut
 $results | Format-Table -AutoSize | Out-String | Write-Host
 $deltaRows | Format-Table -AutoSize | Out-String | Write-Host
 $cleanup | Format-Table -AutoSize | Out-String | Write-Host
+$probeRows | Format-Table -AutoSize | Out-String | Write-Host
+$imageRows | Format-Table -AutoSize | Out-String | Write-Host
 Write-Host "Scrape targets after: $(($targetsAfter | ForEach-Object { "$($_.job)=$($_.up)" }) -join ', ')"
 Write-Host "Evidence: $evidenceDir"
 Write-Host "VERDICT: $($summary.verdict)"
