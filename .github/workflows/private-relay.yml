@@ -79,6 +79,10 @@ jobs:
           persist-credentials: false
       - name: kustomize build
         run: kubectl kustomize k8s/ > /tmp/rendered.yaml && grep -c '^kind:' /tmp/rendered.yaml
+      - name: Deployment safety gates (identity ownership, keygen idempotency, pod hardening)
+        run: |
+          python3 -m pip install --quiet "pyyaml==6.0.2"
+          python3 scripts/check_manifests.py k8s
       - name: No inline credentials in rendered manifests
         run: |
           ! grep -nE 'GF_SECURITY_ADMIN_PASSWORD' -A1 /tmp/rendered.yaml | grep -q 'value:'

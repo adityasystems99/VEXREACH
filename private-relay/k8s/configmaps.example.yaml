@@ -1,3 +1,5 @@
+# REFERENCE ONLY - not part of kustomization.yaml. Applying this file would overwrite the
+# keygen-published relay ConfigMaps with all-zero placeholder keys.
 # Bootstrap non-sensitive TOML skeletons for Private-Relay.
 # IMPORTANT:
 # 1. No real X25519 private keys are committed here.
