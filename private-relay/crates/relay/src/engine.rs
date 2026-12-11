@@ -1776,6 +1776,29 @@ async fn send_exit_response(
     Ok(())
 }
 
+/// Connects to the first reachable address among `candidates`, which must all have been
+/// validated by [`DestinationPolicy`] (`SEC-205`). Only the connect phase fails over; once a
+/// connection exists the request is sent exactly once. Each attempt gets an equal share of
+/// `dest_timeout` (at least 100 ms) so one black-holed address cannot consume the whole budget;
+/// the caller's overall deadline still bounds the total.
+pub(crate) async fn connect_validated_candidates(
+    candidates: &[SocketAddr],
+    dest_timeout: Duration,
+) -> Result<TcpStream, private_relay_protocol::RequestErrorCode> {
+    use private_relay_protocol::RequestErrorCode;
+    if candidates.is_empty() {
+        return Err(RequestErrorCode::DnsFailed);
+    }
+    let divisor = u32::try_from(candidates.len()).unwrap_or(u32::MAX).max(1);
+    let per_attempt = (dest_timeout / divisor).max(Duration::from_millis(100));
+    for addr in candidates {
+        if let Ok(Ok(stream)) = timeout(per_attempt, TcpStream::connect(*addr)).await {
+            return Ok(stream);
+        }
+    }
+    Err(RequestErrorCode::ConnectFailed)
+}
+
 async fn execute_destination_request(
     policy: &DestinationPolicy,
     metrics: &RelayMetrics,
@@ -1785,9 +1808,9 @@ async fn execute_destination_request(
     use private_relay_protocol::RequestErrorCode;
 
     let exec_future = async {
-        let validated_addr =
+        let candidates =
             policy
-                .evaluate(&req.target_host_port)
+                .evaluate_all(&req.target_host_port)
                 .await
                 .map_err(|(reason, err)| {
                     metrics.inc_destination_denial(reason);
@@ -1798,9 +1821,7 @@ async fn execute_destination_request(
                     }
                 })?;
 
-        let mut stream = TcpStream::connect(validated_addr)
-            .await
-            .map_err(|_| RequestErrorCode::ConnectFailed)?;
+        let mut stream = connect_validated_candidates(&candidates, dest_timeout).await?;
 
         stream
             .write_all(&req.body)
@@ -1840,6 +1861,32 @@ async fn execute_destination_request(
 mod tests {
     use super::*;
     use private_relay_network::accept_noise_link;
+
+    #[tokio::test]
+    async fn exit_fails_over_to_next_validated_address_sec_205() {
+        use tokio::net::TcpListener;
+        // A port with no listener (refused) followed by a live listener.
+        let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed_addr = closed.local_addr().unwrap();
+        drop(closed);
+        let live = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let live_addr = live.local_addr().unwrap();
+
+        let stream =
+            connect_validated_candidates(&[closed_addr, live_addr], Duration::from_secs(2))
+                .await
+                .expect("must fail over to the second validated address");
+        assert_eq!(stream.peer_addr().unwrap(), live_addr);
+
+        let err = connect_validated_candidates(&[closed_addr], Duration::from_secs(2))
+            .await
+            .unwrap_err();
+        assert_eq!(err, private_relay_protocol::RequestErrorCode::ConnectFailed);
+        let err = connect_validated_candidates(&[], Duration::from_secs(2))
+            .await
+            .unwrap_err();
+        assert_eq!(err, private_relay_protocol::RequestErrorCode::DnsFailed);
+    }
 
     #[tokio::test]
     async fn outbound_link_demuxer_evicts_full_circuit_without_breaking_sibling() {

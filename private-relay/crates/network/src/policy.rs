@@ -52,6 +52,9 @@ pub struct DestinationPolicy {
     pub allowed_targets: Vec<String>,
 }
 
+/// Upper bound on validated addresses the Exit will try for one request (`SEC-205`).
+pub const MAX_CONNECT_CANDIDATES: usize = 4;
+
 impl DestinationPolicy {
     /// Resolves `target` (`host:port`) once at Exit, enforces allowlist & SSRF checks on EVERY
     /// returned IP, and returns the exact validated `SocketAddr` for `TcpStream::connect` (`KI-05`).
@@ -106,6 +109,44 @@ impl DestinationPolicy {
             ));
         }
         Ok(())
+    }
+
+    /// Like [`Self::evaluate`] but returns every validated address (deduplicated, answer order
+    /// kept, at most [`MAX_CONNECT_CANDIDATES`]) so the Exit can fail over between them
+    /// (`SEC-205`). The whole answer set is still validated: one forbidden address denies all.
+    pub async fn evaluate_all(
+        &self,
+        target: &str,
+    ) -> Result<Vec<SocketAddr>, (DestinationDenialReason, NetworkError)> {
+        self.check_target_syntax_and_allowlist(target)?;
+        let resolved: Vec<SocketAddr> = lookup_host(target)
+            .await
+            .map_err(|_| {
+                (
+                    DestinationDenialReason::DnsFailure,
+                    NetworkError::DnsResolutionFailed,
+                )
+            })?
+            .collect();
+        self.validate_resolved_all(&resolved)
+    }
+
+    /// Validates the whole answer set and returns the connect candidates (see [`Self::evaluate_all`]).
+    pub fn validate_resolved_all(
+        &self,
+        resolved: &[SocketAddr],
+    ) -> Result<Vec<SocketAddr>, (DestinationDenialReason, NetworkError)> {
+        self.validate_resolved(resolved)?;
+        let mut out: Vec<SocketAddr> = Vec::with_capacity(MAX_CONNECT_CANDIDATES);
+        for addr in resolved {
+            if !out.contains(addr) {
+                out.push(*addr);
+                if out.len() == MAX_CONNECT_CANDIDATES {
+                    break;
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Validates a full DNS answer set. Every address must pass; an empty set fails closed.

@@ -807,3 +807,27 @@ fn destination_denial_metrics_are_bounded_and_identifier_free() {
         .count();
     assert_eq!(series, 3, "label set must stay bounded");
 }
+
+#[test]
+fn failover_candidates_require_whole_answer_valid_dedup_and_cap_sec_205() {
+    let p = DestinationPolicy::default();
+    let a: std::net::SocketAddr = "93.184.216.34:80".parse().unwrap();
+    let b: std::net::SocketAddr = "93.184.216.35:80".parse().unwrap();
+    let metadata: std::net::SocketAddr = "169.254.169.254:80".parse().unwrap();
+
+    // One forbidden address anywhere in the answer denies every candidate.
+    assert!(matches!(
+        p.validate_resolved_all(&[a, b, metadata]),
+        Err((DestinationDenialReason::AddressRange, _))
+    ));
+    // Order preserved, duplicates removed.
+    assert_eq!(p.validate_resolved_all(&[a, b, a]).unwrap(), vec![a, b]);
+    // Bounded number of connect attempts.
+    let many: Vec<std::net::SocketAddr> = (1..=10)
+        .map(|i| format!("93.184.216.{i}:80").parse().unwrap())
+        .collect();
+    assert_eq!(
+        p.validate_resolved_all(&many).unwrap().len(),
+        private_relay_network::policy::MAX_CONNECT_CANDIDATES
+    );
+}
