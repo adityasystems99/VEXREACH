@@ -12,19 +12,21 @@ COPY crates/network/Cargo.toml crates/network/Cargo.toml
 COPY crates/relay/Cargo.toml crates/relay/Cargo.toml
 COPY crates/client/Cargo.toml crates/client/Cargo.toml
 COPY crates/cli/Cargo.toml crates/cli/Cargo.toml
+COPY crates/intelligence/Cargo.toml crates/intelligence/Cargo.toml
 
 RUN mkdir -p \
-        crates/protocol/src \
-        crates/crypto/src \
-        crates/network/src \
-        crates/relay/src \
-        crates/client/src \
-        crates/cli/src/bin && \
-    for c in protocol crypto network relay client cli; do \
-        echo "" > "crates/${c}/src/lib.rs"; \
+    crates/protocol/src \
+    crates/crypto/src \
+    crates/network/src \
+    crates/relay/src \
+    crates/client/src \
+    crates/cli/src/bin \
+    crates/intelligence/src && \
+    for c in protocol crypto network relay client cli intelligence; do \
+    echo "" > "crates/${c}/src/lib.rs"; \
     done && \
     for b in demo-dest relay-keygen relay-exit relay-middle relay-entry relay-client; do \
-        echo "fn main() {}" > "crates/cli/src/bin/${b}.rs"; \
+    echo "fn main() {}" > "crates/cli/src/bin/${b}.rs"; \
     done && \
     cargo build --release --locked --bins && \
     rm -rf crates
@@ -34,12 +36,12 @@ COPY crates/ crates/
 RUN find crates -name "*.rs" -exec touch {} + && \
     cargo build --release --locked --bins && \
     strip \
-        target/release/demo-dest \
-        target/release/relay-keygen \
-        target/release/relay-exit \
-        target/release/relay-middle \
-        target/release/relay-entry \
-        target/release/relay-client
+    target/release/demo-dest \
+    target/release/relay-keygen \
+    target/release/relay-exit \
+    target/release/relay-middle \
+    target/release/relay-entry \
+    target/release/relay-client
 
 # 3. Minimal non-root Debian slim runtime stage (zero Rust toolchains, compilers, or keys).
 FROM debian:bookworm-slim AS runtime
