@@ -24,6 +24,10 @@ class RuntimeObservationRecord(VEXReachBaseModel):
     instrumentation_source: str = Field(..., min_length=1)
     observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     call_count: int = Field(default=1, ge=1)
+    # Optional identity of the distribution that defined the executed symbol. When supplied it
+    # must match the assessed package, otherwise the observation is rejected (not silently used).
+    package_name: str | None = Field(default=None, min_length=1)
+    package_version: str | None = Field(default=None, min_length=1)
 
 
 class RuntimeEvidenceReport(VEXReachBaseModel):
@@ -35,6 +39,16 @@ class RuntimeEvidenceReport(VEXReachBaseModel):
     observations: list[RuntimeObservationRecord] = Field(default_factory=list)
     matched_vulnerability_ids: list[str] = Field(default_factory=list)
     instrumentation_coverage_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    coverage_status: Literal["unknown", "partial", "reported_complete"] = Field(default="unknown")
+    observations_received: int = Field(default=0, ge=0)
+    observations_truncated: bool = Field(default=False)
+    rejected_observations: dict[str, str] = Field(
+        default_factory=dict, description="observation_id -> rejection reason"
+    )
+    identity_unverified_vulnerability_ids: list[str] = Field(
+        default_factory=list,
+        description="Matches made on symbol name only (observation carried no package identity).",
+    )
     instrumentation_limitations: list[str] = Field(
         default_factory=lambda: [
             "Absence of runtime observation NEVER proves unreachability; low traffic or untested code paths may omit execution."

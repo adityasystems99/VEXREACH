@@ -339,3 +339,67 @@ def test_ai_generated_manifest_entries_are_never_complete() -> None:
         vulnerability_id="CVE-X", package=SymbolPackageTarget(ecosystem="pypi", name="x")
     )
     assert entry.coverage == "unknown"
+
+
+# ---------------------------------------------------------------- runtime evidence integration
+def _runtime(res, observations, coverage=None):
+    from packages.core.engines.runtime import RuntimeEvidenceCorrelator
+
+    return RuntimeEvidenceCorrelator(max_observations=3).ingest_observations(
+        res, observations, coverage_percent=coverage
+    )
+
+
+def _obs(symbol="yaml.load", **kw):
+    from packages.core.models.extensions import RuntimeObservationRecord
+
+    return RuntimeObservationRecord(qualified_symbol=symbol, instrumentation_source="test-tracer", **kw)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("coverage", [None, 0.0, 42.0, 100.0])
+def test_runtime_non_observation_never_unlocks_not_affected(coverage) -> None:
+    """Static evidence is incomplete (partial manifest); no runtime coverage level may fix that."""
+    res, report, rt_map = _runtime(_base_discovery(reach_state=_NO_PATH, coverage="partial"), [], coverage)
+    out = evaluate_vex_policy(res, runtime_observations=rt_map)
+    assert out.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
+    assert report.matched_vulnerability_ids == []
+    assert report.coverage_status == {None: "unknown", 100.0: "reported_complete"}.get(coverage, "partial")
+
+
+@pytest.mark.unit
+def test_runtime_observation_with_matching_identity_overrides_static_no_path() -> None:
+    res, report, rt_map = _runtime(
+        _base_discovery(reach_state=_NO_PATH), [_obs(package_name="pyyaml", package_version="5.4.1")]
+    )
+    out = evaluate_vex_policy(res, runtime_observations=rt_map)
+    assert out.decisions[0].decided_status == VEXStatus.AFFECTED
+    assert report.identity_unverified_vulnerability_ids == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("kw", "reason"),
+    [
+        ({"package_name": "otherlib"}, "package_identity_mismatch"),
+        ({"package_name": "PyYAML", "package_version": "6.0.1"}, "package_version_mismatch"),
+    ],
+)
+def test_runtime_observation_identity_mismatch_is_rejected_not_used(kw, reason) -> None:
+    base = _base_discovery(reach_state=_NO_PATH)
+    expected = evaluate_vex_policy(base).decisions[0].decided_status
+    o = _obs(**kw)
+    res, report, rt_map = _runtime(base, [o])
+    assert rt_map == {}
+    assert report.rejected_observations[o.observation_id].startswith(reason)
+    # The rejected trace neither confirms the finding nor changes the static verdict.
+    assert evaluate_vex_policy(res, runtime_observations=rt_map).decisions[0].decided_status == expected
+
+
+@pytest.mark.unit
+def test_runtime_identityless_match_is_flagged_and_collection_is_bounded() -> None:
+    res, report, rt_map = _runtime(_base_discovery(reach_state=_NO_PATH), [_obs() for _ in range(5)], 100.0)
+    assert rt_map == {"CVE-2020-14343": ["yaml.load"]}
+    assert report.identity_unverified_vulnerability_ids == ["CVE-2020-14343"]
+    assert report.observations_received == 5 and len(report.observations) == 3
+    assert report.observations_truncated and report.coverage_status == "partial"
