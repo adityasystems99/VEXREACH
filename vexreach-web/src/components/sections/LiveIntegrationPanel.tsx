@@ -81,9 +81,9 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
                 </div>
                 <div className="mt-0.5 font-mono text-xs text-slate-400">
                   {health?.connected
-                    ? `GET /healthz -> OK · Core v${health.version} · API ${health.apiVersion}`
+                    ? `GET /healthz -> OK · Core v${health.version} · API ${health.apiVersion}${health.errorDetail ? ` · ${health.errorDetail}` : ""}`
                     : health?.errorDetail ??
-                      "Set NEXT_PUBLIC_VEXREACH_API_BASE_URL=http://127.0.0.1:8000 and start uvicorn apps.api.main:app."}
+                      "Set VEXREACH_API_BASE_URL=http://127.0.0.1:8000 in .env.local and start uvicorn apps.api.main:app."}
                 </div>
               </div>
             </div>
