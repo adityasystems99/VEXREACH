@@ -40,6 +40,64 @@ Kustomize-managed Kubernetes manifests deploying the verified Private-Relay v0.1
 
 ---
 
+## Deploying outside kind
+
+> **Status: IMPLEMENTED — LIVE VERIFICATION PENDING.** The manifests below render and pass
+> `scripts/check_manifests.py` for a custom namespace and registry. They have only been run
+> live on the kind + Calico cluster described above. No managed Kubernetes provider (EKS, GKE,
+> AKS or others) has been tested.
+
+### What was kind-specific, and how it is handled
+
+| Assumption | Where | Handling |
+|------------|-------|----------|
+| Image side-loaded with `kind load`, tag `private-relay:v0.1` | all relay workloads | Kustomize `images:` override (`newName` + `newTag`). Use an immutable tag or a digest from your registry. |
+| Namespace `private-relay` hard-coded in service addresses | keygen Job args, client Job URL, Prometheus targets, Grafana datasource | Keygen and client derive `<svc>.$(POD_NAMESPACE).svc.$(CLUSTER_DOMAIN)` from the Downward API. Prometheus and Grafana use namespace-relative names (`private-relay-exit-metrics:9091`, `prometheus:9090`). `check_manifests.py` rejects any literal namespace or `cluster.local` in a service address. |
+| Namespace `private-relay` hard-coded in the keygen publisher script | keygen Job | Read from `POD_NAMESPACE`; the script exits before any `kubectl` call if it is unset. |
+| Cluster domain `cluster.local` | keygen and client Jobs | `CLUSTER_DOMAIN` env (default `cluster.local`). Patch it in both Jobs if your cluster uses another domain; they must match or the exit allowlist rejects the client. |
+| Docker Hub helper images | Prometheus, Grafana, keygen publisher | Override with `images:` to a mirror if nodes cannot reach Docker Hub. Keep the upstream version tags. |
+| `deploy-kind.ps1` / `validate-*.ps1` | scripts | kind-only by design (they refuse any other context). Outside kind, use `kubectl apply -k` with an explicit `--context`. |
+
+For the default deployment (namespace `private-relay`, domain `cluster.local`) the derived
+addresses are byte-identical to the old hard-coded ones. Existing relay identities therefore stay
+valid, and keygen remains create-only.
+
+### Cluster prerequisites
+
+1. **A CNI that enforces `NetworkPolicy`**, both ingress and egress. Verified: Calico v3.29.1. Not
+   verified: Cilium, provider-native policy engines. Without enforcement the hop isolation in
+   `network-policy.yaml` is silently absent (kindnet and flannel accept the objects but drop
+   nothing). Re-run the allow/deny probes from `validate-observability-netpol.ps1` (or equivalent
+   `kubectl exec` probes) on the new cluster before relying on isolation.
+2. **Pod Security admission** with the `restricted` profile (built in since Kubernetes 1.25).
+   `namespace.yaml` sets the enforce/audit/warn labels.
+3. **Cluster DNS pods labelled `k8s-app: kube-dns` in `kube-system`.** `allow-dns-egress` only
+   permits UDP/TCP 53 to those pods. If your DNS runs elsewhere or under another label (for
+   example NodeLocal DNSCache), patch that policy, or every relay fails to resolve its next hop.
+4. **API server reachable from pods on TCP 443 or 6443.** Only the keygen Job needs this, to
+   create its Secrets and ConfigMaps (`keygen-policy`). Adjust the ports if your control plane
+   endpoint uses another one.
+5. **Registry access** for the relay image and the three helper images. For a private registry,
+   add `imagePullSecrets` to the service accounts in an overlay.
+6. **No persistent storage, load balancer or Ingress** is required. All Services are
+   `ClusterIP`; the entry relay is deliberately not exposed outside the cluster.
+
+### Rendering and applying an overlay
+
+`k8s-overlays/example-registry/` shows a namespace override plus registry images. Copy it and
+replace the values. Overlays must live outside `k8s/`, because kustomize rejects an overlay
+nested inside its base.
+```bash
+kubectl kustomize k8s-overlays/example-registry > /tmp/rendered.yaml
+python3 scripts/check_manifests.py /tmp/rendered.yaml       # same gates as the base
+kubectl --context <your-context> apply -f /tmp/rendered.yaml
+```
+Jobs are immutable. Before re-applying with a changed keygen Job template, delete only a
+*finished* `private-relay-keygen` Job, as `deploy-kind.ps1` does. Never delete the identity
+Secrets or ConfigMaps unless you mean to rotate (see below).
+
+---
+
 ## Quick Start (PowerShell)
 
 ### 1. Deploy (reproducible, image pinned by commit)

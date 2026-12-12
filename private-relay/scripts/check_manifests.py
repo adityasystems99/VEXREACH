@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Static deployment-safety checks for private-relay/k8s (no cluster or kubectl required).
 
-Reads the resources listed in k8s/kustomization.yaml and fails (exit 1) on any violation:
+Reads the resources listed in k8s/kustomization.yaml, or a rendered multi-document YAML file
+(`kubectl kustomize <overlay> > rendered.yaml`), and fails (exit 1) on any violation:
 
 * identity safety: the four relay ConfigMaps are written only by the keygen Job; the keygen
   publisher is create-only and idempotent; its Role cannot update/patch/delete identities;
 * re-apply safety: the only Job in the kustomization is keygen (Jobs are immutable);
 * pod hardening: runAsNonRoot, RuntimeDefault seccomp, no privilege escalation, read-only
   root filesystem, all capabilities dropped, CPU/memory limits, no service-account token
-  except for the keygen Job, no `latest` tags, no inline credentials.
+  except for the keygen Job, no `latest` tags, no inline credentials;
+* portability: no in-cluster DNS name with a literal namespace or cluster domain. Use a
+  namespace-relative service name, or `$(POD_NAMESPACE)`/`$(CLUSTER_DOMAIN)` from the Downward
+  API, so kustomize `namespace:` overrides and non-default cluster domains keep working.
 """
 
 from __future__ import annotations
@@ -22,9 +26,17 @@ import yaml
 IDENTITY_CONFIGMAPS = {f"private-relay-{r}-config" for r in ("entry", "middle", "exit", "client")}
 IDENTITY_SECRETS = {f"private-relay-{r}-secret" for r in ("entry", "middle", "exit")}
 KEYGEN_JOB = "private-relay-keygen"
+# Any `<name>.<namespace>.svc[.<domain>]` reference.
+SVC_DNS_RE = re.compile(r"[\w$().-]+\.svc(?:\.[\w$().-]+)?")
 
 
 def load_documents(k8s_dir: Path) -> list[dict]:
+    if k8s_dir.is_file():
+        rendered = yaml.safe_load_all(k8s_dir.read_text(encoding="utf-8"))
+        docs = [d for d in rendered if d]
+        for d in docs:
+            d["__file__"] = k8s_dir.name
+        return docs
     kustomization = yaml.safe_load((k8s_dir / "kustomization.yaml").read_text(encoding="utf-8"))
     docs: list[dict] = []
     for rel in kustomization["resources"]:
@@ -61,6 +73,10 @@ def check(k8s_dir: Path) -> list[str]:
                 doc,
                 "Jobs other than keygen make `kubectl apply -k` fail (immutable); keep them out",
             )
+        body = yaml.safe_dump({k: v for k, v in doc.items() if k != "__file__"}, width=10_000)
+        for ref in sorted(set(SVC_DNS_RE.findall(body))):
+            if "$(POD_NAMESPACE)" not in ref or "cluster.local" in ref:
+                err(doc, f"hard-coded namespace or cluster domain in service address {ref!r}")
         if kind == "Role" and name == KEYGEN_JOB:
             for rule in doc.get("rules", []):
                 bad = {"update", "patch", "delete", "deletecollection", "*"} & set(

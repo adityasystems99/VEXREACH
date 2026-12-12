@@ -87,15 +87,25 @@ spec:
           image: private-relay:v0.1
           imagePullPolicy: IfNotPresent
           command: ["/usr/local/bin/relay-keygen"]
+          # Service addresses are derived from the namespace the Job runs in (Downward
+          # API), so a kustomize `namespace:` override or a non-default cluster domain
+          # produces correct descriptors. Kubernetes expands $(VAR) in args.
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: CLUSTER_DOMAIN
+              value: "cluster.local"
           args:
             - "--out-dir"
             - "/work"
             - "--entry-addr"
-            - "private-relay-entry.private-relay.svc.cluster.local:9101"
+            - "private-relay-entry.$(POD_NAMESPACE).svc.$(CLUSTER_DOMAIN):9101"
             - "--middle-addr"
-            - "private-relay-middle.private-relay.svc.cluster.local:9102"
+            - "private-relay-middle.$(POD_NAMESPACE).svc.$(CLUSTER_DOMAIN):9102"
             - "--exit-addr"
-            - "private-relay-exit.private-relay.svc.cluster.local:9103"
+            - "private-relay-exit.$(POD_NAMESPACE).svc.$(CLUSTER_DOMAIN):9103"
             - "--entry-listen"
             - "0.0.0.0:9101"
             - "--middle-listen"
@@ -103,7 +113,7 @@ spec:
             - "--exit-listen"
             - "0.0.0.0:9103"
             - "--allow-target"
-            - "private-relay-destination.private-relay.svc.cluster.local:9000"
+            - "private-relay-destination.$(POD_NAMESPACE).svc.$(CLUSTER_DOMAIN):9000"
             - "--allow-private-targets-for-test"
             - "--deny-loopback"
             - "--split-dirs"
@@ -133,6 +143,10 @@ spec:
               value: "/tmp"
             - name: KUBECACHEDIR
               value: "/tmp/.kube-cache"
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
           command: ["/bin/sh", "-ceu"]
           # Idempotent, create-only publication. Re-running the Job (for example after
           # ttlSecondsAfterFinished removed it and `kubectl apply -k` recreated it) must never
@@ -141,7 +155,7 @@ spec:
           # explicit operator procedure (k8s/README.md, "Rotating relay identities").
           args:
             - |
-              NS=private-relay
+              NS="${POD_NAMESPACE:?POD_NAMESPACE must be set}"
               CMS="private-relay-entry-config private-relay-middle-config private-relay-exit-config private-relay-client-config"
               SECRETS="private-relay-entry-secret private-relay-middle-secret private-relay-exit-secret"
               present=0

@@ -157,7 +157,8 @@ data:
         type: prometheus
         uid: prometheus
         access: proxy
-        url: http://prometheus.private-relay.svc.cluster.local:9090
+        # Namespace-relative: Grafana and Prometheus are always co-deployed in one namespace.
+        url: http://prometheus:9090
         isDefault: true
         editable: false
 ---

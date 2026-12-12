@@ -88,6 +88,10 @@ jobs:
         run: |
           python3 -m pip install --quiet "pyyaml==6.0.2"
           python3 scripts/check_manifests.py k8s
+      - name: Portable overlay renders and passes the same gates
+        run: |
+          kubectl kustomize k8s-overlays/example-registry > /tmp/overlay.yaml
+          python3 scripts/check_manifests.py /tmp/overlay.yaml
       - name: No inline credentials in rendered manifests
         run: |
           ! grep -nE 'GF_SECURITY_ADMIN_PASSWORD' -A1 /tmp/rendered.yaml | grep -q 'value:'
