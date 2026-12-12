@@ -20,13 +20,18 @@ WORKDIR /build
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+COPY requirements/runtime.lock ./requirements/runtime.lock
+# Dependencies first (cached layer), hash-verified from the lockfile.
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements/runtime.lock
+
 COPY pyproject.toml README.md ./
 COPY packages ./packages
 COPY apps ./apps
-
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir . uvicorn
+# The project adds no unlocked dependencies; `pip check` fails the build on drift.
+RUN /opt/venv/bin/pip install --no-cache-dir --no-deps . \
+    && /opt/venv/bin/pip check
 
 FROM python:3.12-slim-bookworm AS runtime
 

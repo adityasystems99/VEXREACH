@@ -33,7 +33,10 @@ jobs:
       - name: Install VEXReach in isolated venv
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          # Exact, hash-verified versions from the lockfile; the project itself adds no deps.
+          pip install --require-hashes -r requirements/dev.lock
+          pip install --no-deps -e .
+          pip check
 
       - name: Check secret hygiene, OpenAPI contract freshness & Benchmarks
         run: |

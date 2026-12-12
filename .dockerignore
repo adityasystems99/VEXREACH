@@ -2,6 +2,7 @@
 # Without this the context included .venv, node_modules, private-relay/target and .env.
 *
 !pyproject.toml
+!requirements/runtime.lock
 !README.md
 !packages/
 !apps/
