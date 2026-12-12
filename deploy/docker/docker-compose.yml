@@ -15,7 +15,8 @@ services:
       VEXREACH_DEFAULT_OUTPUT_DIR: /var/lib/vexreach/assessments
       VEXREACH_LOG_LEVEL: INFO
     ports:
-      - "8000:8000"
+      # Loopback only: API auth is off unless VEXREACH_API_AUTH_ENABLED/VEXREACH_API_KEYS are set.
+      - "127.0.0.1:8000:8000"
     volumes:
       - vexreach_data:/var/lib/vexreach
       # Mount target repositories read-only when running API-triggered local scans:
