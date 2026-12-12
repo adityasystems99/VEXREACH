@@ -1,0 +1,12 @@
+# Build context for deploy/docker/Dockerfile: send only what the image COPYs.
+# Without this the context included .venv, node_modules, private-relay/target and .env.
+*
+!pyproject.toml
+!requirements/runtime.lock
+!README.md
+!packages/
+!apps/
+!operators/vexreach-operator/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/

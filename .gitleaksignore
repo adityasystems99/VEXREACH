@@ -1,0 +1,8 @@
+# Verified false positives (reviewed 2026-12-11; see docs/reports/2026-12-11-PHASE2_ENGINEERING_REPORT.md).
+# Truncated, non-functional PEM header used to test the advisory sanitizer's key redaction.
+2ce2a1bbb8d308170aa5c924b562adf92b86d77b:private-relay/crates/intelligence/tests/intelligence_tests.rs:private-key:20
+# Constant canary string asserting TOML parse errors never echo key material (not a key in use).
+49114716af2b9d92495930af0c63d8c135f0e14f:private-relay/crates/network/tests/fuzz_config_tests.rs:generic-api-key:12
+# REPLACE_WITH_64_HEX_* placeholders in the example Secret manifest.
+1733bd2f8b240bf9fd34e04abc49c32f527f5ed4:private-relay/k8s/secrets.example.yaml:generic-api-key:25
+1733bd2f8b240bf9fd34e04abc49c32f527f5ed4:private-relay/k8s/secrets.example.yaml:generic-api-key:34

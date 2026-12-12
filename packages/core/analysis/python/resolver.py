@@ -195,7 +195,7 @@ class RepositoryModuleIndex:
         cls,
         module_symbols_list: list[ModuleSymbols],
         import_tables: list[ImportTable],
-    ) -> "RepositoryModuleIndex":
+    ) -> RepositoryModuleIndex:
         index = cls()
         for mod_sym in module_symbols_list:
             index.modules[mod_sym.module_name] = mod_sym
@@ -223,13 +223,9 @@ class RepositoryModuleIndex:
         mod_sym = self.modules.get(cls_sym.module_name)
         imp_table = self.imports.get(cls_sym.module_name)
         for base_name in cls_sym.bases:
-            resolved_base = self._resolve_symbol_in_module(
-                base_name, mod_sym, imp_table
-            )
+            resolved_base = self._resolve_symbol_in_module(base_name, mod_sym, imp_table)
             if resolved_base and resolved_base in self.classes:
-                found = self.resolve_method_on_class(
-                    resolved_base, method_name, visited
-                )
+                found = self.resolve_method_on_class(resolved_base, method_name, visited)
                 if found is not None:
                     return found
         return None
@@ -379,7 +375,9 @@ class PythonCallResolver:
             if name in SAFE_BUILTIN_FUNCTIONS:
                 return
 
-            reason = f"Could not statically resolve callable identifier '{name}' in scope '{scope}'."
+            reason = (
+                f"Could not statically resolve callable identifier '{name}' in scope '{scope}'."
+            )
             if imp_table.wildcard_imports:
                 reason += " Module contains wildcard import(s) that obscure bindings."
             outcome.unresolved_calls.append(
@@ -481,7 +479,10 @@ class PythonCallResolver:
                     caller=scope,
                     raw_expression=raw_expr,
                     category="dynamic_subscript_call",
-                    reason="Dynamic subscript dispatch (e.g., table[key]()) is outside supported static subset.",
+                    reason=(
+                        "Dynamic subscript dispatch (e.g., table[key]()) is outside supported "
+                        "static subset."
+                    ),
                     location=loc,
                 )
             )
@@ -493,23 +494,26 @@ class PythonCallResolver:
                     caller=scope,
                     raw_expression=raw_expr,
                     category="chained_dynamic_call",
-                    reason="Call through returned callable expression is outside supported static subset.",
+                    reason=(
+                        "Call through returned callable expression is outside supported static "
+                        "subset."
+                    ),
                     location=loc,
                 )
             )
             return
 
         category = (
-            "inline_lambda_call"
-            if isinstance(func, ast.Lambda)
-            else "unsupported_call_expression"
+            "inline_lambda_call" if isinstance(func, ast.Lambda) else "unsupported_call_expression"
         )
         outcome.unresolved_calls.append(
             UnresolvedCall(
                 caller=scope,
                 raw_expression=raw_expr,
                 category=category,
-                reason=f"Call expression AST type '{type(func).__name__}' is unsupported statically.",
+                reason=(
+                    f"Call expression AST type '{type(func).__name__}' is unsupported statically."
+                ),
                 location=loc,
             )
         )
@@ -527,9 +531,7 @@ class PythonCallResolver:
 
         # 1. Local nested function or local alias chain
         if name in fn_sym.local_aliases:
-            target = self._follow_alias_chain(
-                name, fn_sym.local_aliases, mod_sym, imp_table, scope
-            )
+            target = self._follow_alias_chain(name, fn_sym.local_aliases, mod_sym, imp_table, scope)
             if target is not None:
                 return self._finalize_internal_or_external(
                     target, "local_alias_or_nested_call", index
@@ -546,9 +548,7 @@ class PythonCallResolver:
                 name, mod_sym.module_aliases, mod_sym, imp_table, None
             )
             if target is not None:
-                return self._finalize_internal_or_external(
-                    target, "module_alias_call", index
-                )
+                return self._finalize_internal_or_external(target, "module_alias_call", index)
 
         # 4. Imported symbol
         binding = imp_table.lookup(name, scope=scope)
@@ -558,9 +558,7 @@ class PythonCallResolver:
                 if binding.target_symbol and binding.target_symbol != name
                 else "direct_import_call"
             )
-            return self._finalize_internal_or_external(
-                binding.qualified_target, method, index
-            )
+            return self._finalize_internal_or_external(binding.qualified_target, method, index)
 
         return None
 
@@ -578,15 +576,9 @@ class PythonCallResolver:
         scope = fn_sym.qualified_name
 
         # 1. self.method() / cls.method() inside a class method
-        if (
-            receiver in {"self", "cls"}
-            and fn_sym.parent_class is not None
-            and len(parts) == 2
-        ):
+        if receiver in {"self", "cls"} and fn_sym.parent_class is not None and len(parts) == 2:
             method_name = parts[1]
-            resolved_method = index.resolve_method_on_class(
-                fn_sym.parent_class, method_name
-            )
+            resolved_method = index.resolve_method_on_class(fn_sym.parent_class, method_name)
             if resolved_method is not None:
                 return resolved_method, f"{receiver}_method_call", False
 
@@ -598,7 +590,11 @@ class PythonCallResolver:
         )
         if inferred_type is not None and len(parts) >= 2:
             if inferred_type in BUILTIN_TYPES:
-                return f"builtins.{inferred_type.removeprefix('builtins.')}.{parts[1]}", "builtin_type_call", True
+                return (
+                    f"builtins.{inferred_type.removeprefix('builtins.')}.{parts[1]}",
+                    "builtin_type_call",
+                    True,
+                )
             resolved_type = self._resolve_type_target(
                 inferred_type, mod_sym=mod_sym, imp_table=imp_table, scope=scope
             )
@@ -608,7 +604,9 @@ class PythonCallResolver:
                     if method_qual is not None:
                         return method_qual, "typed_instance_method_call", False
                 ext_target = ".".join([resolved_type, *parts[1:]])
-                is_external = ext_target not in index.functions and resolved_type not in index.classes
+                is_external = (
+                    ext_target not in index.functions and resolved_type not in index.classes
+                )
                 return ext_target, "typed_receiver_call", is_external
 
         # 3. Same-module class method / staticmethod / classmethod (MyClass.build())
@@ -624,14 +622,11 @@ class PythonCallResolver:
         if imp_hit is not None:
             binding, remainder = imp_hit
             target = (
-                f"{binding.qualified_target}.{remainder}"
-                if remainder
-                else binding.qualified_target
+                f"{binding.qualified_target}.{remainder}" if remainder else binding.qualified_target
             )
             method = (
                 "aliased_module_attribute_call"
-                if binding.local_name != binding.target_module
-                and binding.target_symbol is None
+                if binding.local_name != binding.target_module and binding.target_symbol is None
                 else "module_attribute_call"
             )
             return self._finalize_internal_or_external(target, method, index)
@@ -652,9 +647,7 @@ class PythonCallResolver:
         if imp_hit is not None:
             binding, remainder = imp_hit
             return (
-                f"{binding.qualified_target}.{remainder}"
-                if remainder
-                else binding.qualified_target
+                f"{binding.qualified_target}.{remainder}" if remainder else binding.qualified_target
             )
         return None
 
@@ -706,7 +699,8 @@ class PythonCallResolver:
 
         def visit(node: ast.AST) -> None:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                # Only evaluate decorator expressions/default args? Keep body isolated to its own FunctionSymbol.
+                # Only evaluate decorator expressions/default args? Keep body isolated to its own
+                # FunctionSymbol.
                 return
             if isinstance(node, ast.Call):
                 collected.append(node)

@@ -6,8 +6,8 @@ from packages.core.integrations.cyclonedx.parser import (
     CycloneDXDependency,
     CycloneDXMetadata,
     CycloneDXParseError,
-    CycloneDXParseResult,
     CycloneDXParser,
+    CycloneDXParseResult,
     CycloneDXProperty,
 )
 

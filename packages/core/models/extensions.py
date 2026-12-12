@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -22,8 +22,12 @@ class RuntimeObservationRecord(VEXReachBaseModel):
     image_digest: str | None = Field(default=None)
     process_id: int | None = Field(default=None, ge=0)
     instrumentation_source: str = Field(..., min_length=1)
-    observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    observed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     call_count: int = Field(default=1, ge=1)
+    # Optional identity of the distribution that defined the executed symbol. When supplied it
+    # must match the assessed package, otherwise the observation is rejected (not silently used).
+    package_name: str | None = Field(default=None, min_length=1)
+    package_version: str | None = Field(default=None, min_length=1)
 
 
 class RuntimeEvidenceReport(VEXReachBaseModel):
@@ -31,18 +35,29 @@ class RuntimeEvidenceReport(VEXReachBaseModel):
 
     report_id: str = Field(default_factory=lambda: str(uuid4()))
     assessment_id: str = Field(..., min_length=1)
-    ingested_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    ingested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     observations: list[RuntimeObservationRecord] = Field(default_factory=list)
     matched_vulnerability_ids: list[str] = Field(default_factory=list)
     instrumentation_coverage_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    coverage_status: Literal["unknown", "partial", "reported_complete"] = Field(default="unknown")
+    observations_received: int = Field(default=0, ge=0)
+    observations_truncated: bool = Field(default=False)
+    rejected_observations: dict[str, str] = Field(
+        default_factory=dict, description="observation_id -> rejection reason"
+    )
+    identity_unverified_vulnerability_ids: list[str] = Field(
+        default_factory=list,
+        description="Matches made on symbol name only (observation carried no package identity).",
+    )
     instrumentation_limitations: list[str] = Field(
         default_factory=lambda: [
-            "Absence of runtime observation NEVER proves unreachability; low traffic or untested code paths may omit execution."
+            "Absence of runtime observation NEVER proves unreachability; low traffic or untested "
+            "code paths may omit execution."
         ]
     )
 
 
-class ReassessmentTriggerType(str, Enum):
+class ReassessmentTriggerType(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Detected change trigger requiring targeted re-evaluation."""
 
     SOURCE_SNAPSHOT_DRIFT = "source_snapshot_drift"
@@ -55,7 +70,7 @@ class ContinuousReassessmentPlan(VEXReachBaseModel):
     """Targeted reassessment plan computed from evidence drift without redundant full scans."""
 
     assessment_id: str = Field(..., min_length=1)
-    evaluated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    evaluated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     reassessment_required: bool
     triggers: list[ReassessmentTriggerType] = Field(default_factory=list)
     affected_packages: list[str] = Field(default_factory=list)
@@ -93,7 +108,7 @@ class WhatIfSimulationReport(VEXReachBaseModel):
 
     simulation_id: str = Field(default_factory=lambda: str(uuid4()))
     assessment_id: str = Field(..., min_length=1)
-    simulated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    simulated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     proposals: list[PackageUpgradeProposal] = Field(default_factory=list)
     vulnerability_deltas: list[SimulatedVulnerabilityDelta] = Field(default_factory=list)
     potentially_impacted_call_sites: list[str] = Field(default_factory=list)
@@ -103,6 +118,7 @@ class WhatIfSimulationReport(VEXReachBaseModel):
     ] = "pending_isolated_test_verification"
     warnings: list[str] = Field(
         default_factory=lambda: [
-            "Version bump projection checks OSV ranges and call-graph symbols only; isolated test execution is required before confirming safe remediation."
+            "Version bump projection checks OSV ranges and call-graph symbols only; isolated test "
+            "execution is required before confirming safe remediation."
         ]
     )

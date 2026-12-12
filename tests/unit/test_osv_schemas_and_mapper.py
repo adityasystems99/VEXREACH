@@ -1,7 +1,7 @@
 """Unit tests for OSV boundary schemas and canonical AdvisoryRecord mapping."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -60,9 +60,11 @@ def test_ecosystem_mapping_bidirectional() -> None:
 @pytest.mark.unit
 def test_map_osv_advisory_preserves_ranges_aliases_and_metadata() -> None:
     """OSV mapper extracts aliases, events, severities, and preserves database_specific."""
-    raw = json.loads((FIXTURES_DIR / "osv_ghsa_urllib3_2023_45803.json").read_text(encoding="utf-8"))
+    raw = json.loads(
+        (FIXTURES_DIR / "osv_ghsa_urllib3_2023_45803.json").read_text(encoding="utf-8")
+    )
     parsed = OSVVulnerability.model_validate(raw)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     adv = map_osv_to_advisory(parsed, retrieved_at=now)
     assert adv.advisory_id == "GHSA-g4mx-q9vg-27p4"
@@ -92,7 +94,7 @@ def test_map_withdrawn_and_minimal_osv_advisory() -> None:
         ],
     }
     parsed = OSVVulnerability.model_validate(raw)
-    adv = map_osv_to_advisory(parsed, retrieved_at=datetime.now(timezone.utc))
+    adv = map_osv_to_advisory(parsed, retrieved_at=datetime.now(UTC))
     assert adv.is_withdrawn is True
     assert adv.withdrawn_at is not None
     assert adv.published_at is None

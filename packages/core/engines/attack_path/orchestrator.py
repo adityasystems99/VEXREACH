@@ -1,4 +1,6 @@
-"""Attack Path Intelligence orchestrator correlating entry exposure, taint flow, and static paths."""
+"""Attack Path Intelligence orchestrator correlating entry
+exposure, taint flow, and static paths.
+"""
 
 from __future__ import annotations
 
@@ -46,13 +48,12 @@ class AttackPathOrchestrator:
             return AttackPathReport(
                 paths_evaluated=0,
                 warnings=[
-                    "No statically reachable call paths present in reachability report; zero attack paths generated."
+                    "No statically reachable call paths present in reachability report; zero "
+                    "attack paths generated."
                 ],
             )
 
-        has_py_paths = any(
-            r.analysis_scope.startswith("python") for r in reachable_results
-        )
+        has_py_paths = any(r.analysis_scope.startswith("python") for r in reachable_results)
         index = None
         if has_py_paths:
             source_discovery = PythonSourceDiscovery(settings=self._settings).discover(target_path)
@@ -95,10 +96,12 @@ class AttackPathOrchestrator:
                     taint_sources = []
                     taint_barriers = []
                     taint_assumptions = [
-                        "Go static call path traced via Go AST; inter-procedural data-flow taint is conservatively marked unverified."
+                        "Go static call path traced via Go AST; inter-procedural data-flow taint "
+                        "is conservatively marked unverified."
                     ]
                     taint_missing = [
-                        "Go SSA inter-procedural taint proof is not yet enabled; path confirms call reachability only."
+                        "Go SSA inter-procedural taint proof is not yet enabled; path confirms "
+                        "call reachability only."
                     ]
 
                 all_sources = [*surface.input_sources, *taint_sources]
@@ -112,7 +115,8 @@ class AttackPathOrchestrator:
                 ]
                 missing_ev = [*surface.missing_evidence, *taint_missing]
                 assumptions = [
-                    "Attack path evaluation models static AST control/data flow only; runtime execution and practical exploitability require separate confirmation.",
+                    "Attack path evaluation models static AST control/data flow only; runtime "
+                    "execution and practical exploitability require separate confirmation.",
                     *taint_assumptions,
                 ]
                 explanation = (
@@ -169,7 +173,9 @@ class AttackPathOrchestrator:
         """Attach `AttackPathReport` onto `DiscoveryResult` when reachability exists."""
         if discovery_result.reachability is None:
             empty = AttackPathReport(
-                warnings=["Reachability analysis has not been executed; attack path evaluation skipped."]
+                warnings=[
+                    "Reachability analysis has not been executed; attack path evaluation skipped."
+                ]
             )
             return discovery_result.model_copy(update={"attack_paths": empty}), empty
 

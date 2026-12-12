@@ -5,7 +5,6 @@ resources:
   - namespace.yaml
   - service-accounts.yaml
   - pod-disruption-budgets.yaml
-  - configmaps.yaml
   - keygen-job.yaml
   - destination-deployment.yaml
   - destination-service.yaml
@@ -15,8 +14,16 @@ resources:
   - middle-service.yaml
   - entry-deployment.yaml
   - entry-service.yaml
-  - client-job.yaml
   - network-policy.yaml
   - alerts-prometheus.yaml
   - observability-prometheus.yaml
   - observability-grafana.yaml
+# Not applied here (see README.md):
+#   configmaps.example.yaml - zero-key TOML skeletons; the keygen Job is the only writer of the
+#                             four relay ConfigMaps, so applying skeletons would clobber live keys.
+#   client-job.yaml         - one-shot test client; Jobs are immutable, so scripts create uniquely
+#                             named copies instead (scripts/validate-live-e2e.ps1).
+images:
+  # Override per deployment: scripts/deploy-kind.ps1 -Image private-relay:git-<sha12>
+  - name: private-relay
+    newTag: v0.1

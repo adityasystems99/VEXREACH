@@ -2,7 +2,7 @@
 
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -16,7 +16,7 @@ def test_cache_hit_modified_invalidation_and_ttl_expiry(tmp_path: Path) -> None:
     """Cache serves valid entries, invalidates on modified mismatch, and expires after TTL."""
     db_path = tmp_path / "cache.db"
     cache = SQLiteAdvisoryCache(db_path=db_path, ttl_seconds=60)
-    t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 11, 25, 10, 0, 0, tzinfo=UTC)
     payload = {"id": "GHSA-test-1234", "modified": "2026-10-01T00:00:00Z", "summary": "Test"}
 
     cache.put_advisory("GHSA-test-1234", "2026-10-01T00:00:00Z", payload, retrieved_at=t0)

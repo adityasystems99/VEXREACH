@@ -1,11 +1,13 @@
-"""Generate deterministic SHA-256 build provenance digests across backend source and deployment assets."""
+"""Generate deterministic SHA-256 build provenance digests across backend source and deployment
+assets.
+"""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +33,7 @@ def compute_repository_provenance(root: Path = REPO_ROOT) -> dict[str, object]:
 
     return {
         "schema_version": "1.0",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "file_count": len(digests),
         "sha256_manifest": digests,
     }

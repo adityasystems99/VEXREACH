@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -12,7 +12,7 @@ from pydantic import Field
 from packages.core.models.base import VEXReachBaseModel
 
 
-class RiskPriorityTier(str, Enum):
+class RiskPriorityTier(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Explainable remediation priority buckets (not exploitability verdicts)."""
 
     P0_CRITICAL = "P0_CRITICAL"
@@ -76,7 +76,10 @@ class VulnerabilityRiskAssessment(VEXReachBaseModel):
     score_breakdown: list[ScoreFactorContribution] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     score_note: str = Field(
-        default="Deterministic remediation priority score [0-100]; NOT a mathematical probability of exploitation."
+        default=(
+            "Deterministic remediation priority score [0-100]; NOT a mathematical probability of "
+            "exploitation."
+        )
     )
 
 
@@ -84,7 +87,7 @@ class RiskIntelligenceReport(VEXReachBaseModel):
     """Assessment-wide Risk Intelligence summary ranked by priority score."""
 
     report_id: str = Field(default_factory=lambda: str(uuid4()))
-    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     workload_context: WorkloadContext = Field(default_factory=WorkloadContext)
     findings_scored: int = Field(default=0, ge=0)
     kev_matches: int = Field(default=0, ge=0)
@@ -92,8 +95,10 @@ class RiskIntelligenceReport(VEXReachBaseModel):
     assessments: list[VulnerabilityRiskAssessment] = Field(default_factory=list)
     methodology_notes: list[str] = Field(
         default_factory=lambda: [
-            "Contextual score combines CVSS, optional EPSS/CISA KEV, static reachability, attack-path exposure/barriers, and evidence quality deterministically.",
-            "Scores are deterministic remediation priorities, never probabilities of exploitation, and never assigned by an LLM.",
+            "Contextual score combines CVSS, optional EPSS/CISA KEV, static reachability, "
+            "attack-path exposure/barriers, and evidence quality deterministically.",
+            "Scores are deterministic remediation priorities, never probabilities of "
+            "exploitation, and never assigned by an LLM.",
         ]
     )
     warnings: list[str] = Field(default_factory=list)

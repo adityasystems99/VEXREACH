@@ -1,7 +1,9 @@
 # VEXReach Backend Platform Image (API + CLI + Scanner Worker)
 # Frontend UI is strictly excluded; consumes/exposes REST API v1 & OpenVEX 0.2.0 artifacts.
 
-FROM golang:1.22-bookworm AS go-builder
+# Official golang images set GOTOOLCHAIN=local, so the go.mod `toolchain go1.27.5` line is
+# ignored and the builder version is what ships. 1.27.5 carries the GO-2026-7038 fix.
+FROM golang:1.27.5-bookworm AS go-builder
 
 WORKDIR /go-src
 COPY packages/core/analysis/go_worker ./packages/core/analysis/go_worker
@@ -18,13 +20,18 @@ WORKDIR /build
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+COPY requirements/runtime.lock ./requirements/runtime.lock
+# Dependencies first (cached layer), hash-verified from the lockfile.
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements/runtime.lock
+
 COPY pyproject.toml README.md ./
 COPY packages ./packages
 COPY apps ./apps
-
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir . uvicorn
+# The project adds no unlocked dependencies; `pip check` fails the build on drift.
+RUN /opt/venv/bin/pip install --no-cache-dir --no-deps . \
+    && /opt/venv/bin/pip check
 
 FROM python:3.12-slim-bookworm AS runtime
 

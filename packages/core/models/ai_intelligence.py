@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -17,7 +17,7 @@ from packages.core.models.reachability import (
 )
 
 
-class PatchFetchStatus(str, Enum):
+class PatchFetchStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Outcome of retrieving an upstream commit/patch artifact."""
 
     RETRIEVED = "retrieved"
@@ -95,7 +95,7 @@ class AIAdvisoryIntelligenceReport(VEXReachBaseModel):
     """Aggregate report and validated symbol manifest produced by AI Security Intelligence."""
 
     analysis_id: str = Field(default_factory=lambda: str(uuid4()))
-    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     llm_provider: str = Field(default="disabled")
     llm_model: str | None = Field(default=None)
     vulnerabilities_processed: int = Field(default=0, ge=0)

@@ -82,7 +82,8 @@ def trace_taint_along_path(
     discovered_sources: list[InputSourceRecord] = []
     validation_barriers: list[BarrierEvidence] = []
     assumptions: list[str] = [
-        "Intra-procedural forward AST data flow approximates assignments, returns, and explicit call arguments; aliasing via shared mutable objects or closures is out of scope."
+        "Intra-procedural forward AST data flow approximates assignments, returns, and explicit "
+        "call arguments; aliasing via shared mutable objects or closures is out of scope."
     ]
     missing_evidence: list[str] = []
 
@@ -119,7 +120,11 @@ def trace_taint_along_path(
             fn_sym=fn_sym,
             callee_id=callee_id,
             edge=next(
-                (e for e in reach_path.supporting_edges if e.caller == caller_id and e.callee == callee_id),
+                (
+                    e
+                    for e in reach_path.supporting_edges
+                    if e.caller == caller_id and e.callee == callee_id
+                ),
                 None,
             ),
             tainted_vars=current_tainted,
@@ -133,7 +138,9 @@ def trace_taint_along_path(
 
         if not hop_result.taint_reaches_callee:
             missing_evidence.append(
-                f"Call to '{callee_id}' from '{caller_id}' did not pass statically tracked tainted variables/arguments (constant literals or untracked expressions observed)."
+                f"Call to '{callee_id}' from '{caller_id}' did not pass statically tracked "
+                f"tainted variables/arguments (constant literals or untracked expressions "
+                f"observed)."
             )
             return TaintTraceResult(
                 status=TaintFlowStatus.CALL_PATH_ONLY_TAINT_NOT_PROVEN,
@@ -148,7 +155,8 @@ def trace_taint_along_path(
 
     if any(b.barrier_type == "safe_loader" for b in validation_barriers):
         assumptions.append(
-            "Safe loader configuration detected at sink call site; semantic safety depends on dependency version and non-overridden defaults."
+            "Safe loader configuration detected at sink call site; semantic safety depends on "
+            "dependency version and non-overridden defaults."
         )
         return TaintTraceResult(
             status=TaintFlowStatus.SANITIZED_OR_VALIDATED,
@@ -193,9 +201,7 @@ def _analyze_function_hop(
     sources: list[InputSourceRecord] = []
     barriers: list[BarrierEvidence] = []
     rel_file = fn_sym.location.file
-    target_lines = (
-        {loc.line for loc in edge.source_locations} if edge is not None else set()
-    )
+    target_lines = {loc.line for loc in edge.source_locations} if edge is not None else set()
     callee_short = callee_id.rsplit(".", 1)[-1]
 
     tainted_arg_positions: set[int] = set()
@@ -208,7 +214,10 @@ def _analyze_function_hop(
                 cname = extract_dotted_name(node.func)
                 if cname and (
                     cname in _AMBIENT_TAINT_CALLS
-                    or any(cname.endswith(suffix) for suffix in (".args.get", ".form.get", ".headers.get", ".get_json"))
+                    or any(
+                        cname.endswith(suffix)
+                        for suffix in (".args.get", ".form.get", ".headers.get", ".get_json")
+                    )
                 ):
                     return cname
             elif isinstance(node, ast.Attribute):
@@ -248,14 +257,21 @@ def _analyze_function_hop(
             # Detect validation guards like `if not re.fullmatch(...)` or `isinstance(...)`
             if isinstance(stmt, ast.If):
                 test_text = ast.unparse(stmt.test)
-                if "isinstance(" in test_text or "fullmatch(" in test_text or "allowlist" in test_text.lower():
+                if (
+                    "isinstance(" in test_text
+                    or "fullmatch(" in test_text
+                    or "allowlist" in test_text.lower()
+                ):
                     barriers.append(
                         BarrierEvidence(
                             barrier_type="input_validation",
                             mechanism=f"conditional_guard:{test_text[:80]}",
                             location=loc,
                             confidence="low",
-                            notes="Conditional validation check present; static analysis does not prove sanitization completeness.",
+                            notes=(
+                                "Conditional validation check present; static analysis does not "
+                                "prove sanitization completeness."
+                            ),
                         )
                     )
 
@@ -292,7 +308,11 @@ def _analyze_function_hop(
                                     location=loc,
                                 )
                             )
-            elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            elif (
+                isinstance(stmt, ast.AnnAssign)
+                and isinstance(stmt.target, ast.Name)
+                and stmt.value is not None
+            ):
                 ref = expr_references_tainted(stmt.value)
                 if ref:
                     local_tainted.add(stmt.target.id)
@@ -362,7 +382,9 @@ def _analyze_function_hop(
                         steps.append(
                             DataFlowStep(
                                 function_qualified_name=fn_sym.qualified_name,
-                                variable_or_expr=f"{kw.arg}={ast.unparse(kw.value)} (from {tainted_ref})",
+                                variable_or_expr=(
+                                    f"{kw.arg}={ast.unparse(kw.value)} (from {tainted_ref})"
+                                ),
                                 role="sink_argument" if is_final_sink_hop else "parameter_binding",
                                 location=call_loc,
                             )
@@ -371,7 +393,9 @@ def _analyze_function_hop(
             # Recurse into child blocks (if/try/with/for)
             for child_attr in ("body", "orelse", "finalbody"):
                 blk = getattr(stmt, child_attr, None)
-                if isinstance(blk, list) and not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if isinstance(blk, list) and not isinstance(
+                    stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                ):
                     scan_stmts(blk)
             for handler in getattr(stmt, "handlers", []) or []:
                 if isinstance(handler, ast.ExceptHandler):

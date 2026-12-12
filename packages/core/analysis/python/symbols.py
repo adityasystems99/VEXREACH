@@ -241,9 +241,7 @@ def extract_module_symbols(parsed: ParsedPythonModule) -> ModuleSymbols:
 
         param_annotations: dict[str, str] = {}
         all_args = (
-            list(fn_node.args.posonlyargs)
-            + list(fn_node.args.args)
-            + list(fn_node.args.kwonlyargs)
+            list(fn_node.args.posonlyargs) + list(fn_node.args.args) + list(fn_node.args.kwonlyargs)
         )
         if fn_node.args.vararg is not None:
             all_args.append(fn_node.args.vararg)
@@ -286,9 +284,7 @@ def extract_module_symbols(parsed: ParsedPythonModule) -> ModuleSymbols:
 
     def walk_class(cls_node: ast.ClassDef, *, qual_prefix: str) -> ClassSymbol:
         qual_name = f"{qual_prefix}.{cls_node.name}"
-        bases = [
-            extract_dotted_name(base) or ast.unparse(base) for base in cls_node.bases
-        ]
+        bases = [extract_dotted_name(base) or ast.unparse(base) for base in cls_node.bases]
         decorators = [_extract_decorator(dec, rel_path) for dec in cls_node.decorator_list]
         cls_sym = ClassSymbol(
             qualified_name=qual_name,

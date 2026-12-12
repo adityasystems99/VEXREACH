@@ -1,7 +1,7 @@
 """Unit tests for PURL parsing, severity normalization, and DiscoveryNormalizer edge cases."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,13 @@ FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "discovery"
     [
         ("pkg:pypi/requests@2.28.1", "pypi", None, "requests", "2.28.1"),
         ("pkg:npm/%40babel/core@7.20.0", "npm", "@babel", "core", "7.20.0"),
-        ("pkg:golang/github.com/gin-gonic/gin@v1.9.1#sub", "golang", "github.com/gin-gonic", "gin", "v1.9.1"),
+        (
+            "pkg:golang/github.com/gin-gonic/gin@v1.9.1#sub",
+            "golang",
+            "github.com/gin-gonic",
+            "gin",
+            "v1.9.1",
+        ),
         ("pkg:deb/debian/openssl@3.0.11?arch=amd64", "deb", "debian", "openssl", "3.0.11"),
     ],
 )
@@ -71,13 +77,15 @@ def test_severity_and_ecosystem_normalization() -> None:
 
 @pytest.mark.unit
 def test_normalizer_correlates_sbom_and_trivy_edge_cases() -> None:
-    """Verify normalization across multiple CVEs per pkg, missing PURL, missing fixed version, unknown severity."""
+    """Verify normalization across multiple CVEs per pkg, missing PURL, missing fixed version,
+    unknown severity.
+    """
     cdx_raw = json.loads((FIXTURES_DIR / "sbom_cyclonedx_sample.json").read_text(encoding="utf-8"))
     trivy_raw = json.loads((FIXTURES_DIR / "trivy_vuln_sample.json").read_text(encoding="utf-8"))
 
     cdx_res = CycloneDXParser().parse(cdx_raw)
     trivy_res = TrivyReportParser().parse(trivy_raw)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     packages, vulns, sbom_ids, warnings = DiscoveryNormalizer().normalize(
         cyclonedx_result=cdx_res,
@@ -114,7 +122,9 @@ def test_normalizer_correlates_sbom_and_trivy_edge_cases() -> None:
 
 @pytest.mark.unit
 def test_normalizer_synthesizes_missing_sbom_package_and_avoids_cross_ecosystem_match() -> None:
-    """When SBOM is unavailable or lacks a package, normalizer synthesizes PackageRecord with warning."""
+    """When SBOM is unavailable or lacks a package, normalizer synthesizes PackageRecord with
+    warning.
+    """
     trivy_raw = {
         "SchemaVersion": 2,
         "Results": [
@@ -153,7 +163,7 @@ def test_normalizer_synthesizes_missing_sbom_package_and_avoids_cross_ecosystem_
     packages, vulns, _, warnings = DiscoveryNormalizer().normalize(
         cyclonedx_result=cdx_res,
         trivy_report=trivy_res,
-        detection_timestamp=datetime.now(timezone.utc),
+        detection_timestamp=datetime.now(UTC),
     )
 
     assert len(packages) == 2

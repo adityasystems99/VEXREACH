@@ -142,9 +142,7 @@ class _ASTSymbolSpan:
     structural_dump: str
 
 
-def _index_python_ast_symbols(
-    source_text: str, module_name: str
-) -> dict[str, _ASTSymbolSpan]:
+def _index_python_ast_symbols(source_text: str, module_name: str) -> dict[str, _ASTSymbolSpan]:
     """Parse Python source statically to extract function/method/class AST signatures and spans."""
     try:
         tree = ast.parse(source_text)
@@ -198,7 +196,9 @@ def compare_python_ast_versions(
     after_source: str | None,
     strip_src_root: bool = True,
 ) -> list[ModifiedSymbolDiff]:
-    """Compare pre-patch and post-patch Python ASTs to identify changed functions/methods/classes."""
+    """Compare pre-patch and post-patch Python ASTs to identify
+    changed functions/methods/classes.
+    """
     module_name, _, _ = derive_module_identity(
         file_path.replace("\\", "/"), strip_src_root=strip_src_root
     )
@@ -303,7 +303,8 @@ def extract_patch_record(
 
             matched_ast = False
             if local_spans:
-                # Choose most specific enclosing AST symbol spans (prefer methods/functions over outer classes)
+                # Choose most specific enclosing AST symbol spans (prefer methods/functions over
+                # outer classes)
                 matching = [
                     span
                     for span in local_spans.values()

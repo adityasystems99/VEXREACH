@@ -1,4 +1,6 @@
-"""End-to-end integration tests for Go AST static reachability, Attack Path, Risk, OpenVEX, CLI, and REST API."""
+"""End-to-end integration tests for Go AST static reachability, Attack Path, Risk, OpenVEX, CLI, and
+REST API.
+"""
 
 from __future__ import annotations
 
@@ -72,7 +74,10 @@ def test_go_reachability_end_to_end_attack_path_risk_and_openvex(tmp_path: Path)
     r_res = bundle.report.results[0]
     assert r_res.state == ReachabilityState.REACHABLE
     assert r_res.reachable is True
-    assert r_res.dependency_symbol_status == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+    assert (
+        r_res.dependency_symbol_status
+        == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+    )
     assert r_res.path[-1] == "gopkg.in/yaml.v2.Unmarshal"
 
     pkg = PackageRecord(
@@ -93,7 +98,9 @@ def test_go_reachability_end_to_end_attack_path_risk_and_openvex(tmp_path: Path)
     disc = DiscoveryResult(
         target=AssessmentTarget(target_path=str(GO_SAMPLE_APP)),
         scan_metadata=ScanMetadata(scan_status=ScanStatus.COMPLETED, scanner_name="trivy"),
-        sbom=SBOMRecord(completeness_status=SBOMCompletenessStatus.COMPLETE, packages=[pkg.package_id]),
+        sbom=SBOMRecord(
+            completeness_status=SBOMCompletenessStatus.COMPLETE, packages=[pkg.package_id]
+        ),
         packages=[pkg],
         vulnerabilities=[vuln],
         reachability=bundle.report,
@@ -102,11 +109,16 @@ def test_go_reachability_end_to_end_attack_path_risk_and_openvex(tmp_path: Path)
     disc, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(disc)
     assert ap_report.paths_evaluated >= 1
     assert any(p.exposure_surface == ExposureSurface.NETWORK_HTTP_PUBLIC for p in ap_report.paths)
-    assert all(p.data_flow_status == TaintFlowStatus.CALL_PATH_ONLY_TAINT_NOT_PROVEN for p in ap_report.paths)
+    assert all(
+        p.data_flow_status == TaintFlowStatus.CALL_PATH_ONLY_TAINT_NOT_PROVEN
+        for p in ap_report.paths
+    )
 
     disc, risk_report = RiskIntelligenceOrchestrator().evaluate(
         disc,
-        workload_context=WorkloadContext(workload_name="go-web", internet_facing=True, criticality="high"),
+        workload_context=WorkloadContext(
+            workload_name="go-web", internet_facing=True, criticality="high"
+        ),
     )
     assert risk_report.assessments[0].static_path_identified is True
     assert risk_report.assessments[0].exploitability_established is False

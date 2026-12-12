@@ -11,7 +11,7 @@ ignore = [
     # RUSTSEC-2026-0620: Scalar Multiplication Arithmetic Bug in AVX-512 Backend.
     # Technical justification: The AVX-512 backend is only active when compiling on nightly with
     # avx512 target features enabled. Private Relay compiles strictly on stable Rust 1.93.1 using
-    # standard fiat-crypto/64-bit backend. Upstream crate snow 0.9.6 pins curve25519-dalek = "^4".
+    # standard fiat-crypto/64-bit backend. Upstream crate snow 0.9.7 (RUSTSEC-2026-0626 patched) pins curve25519-dalek = "^4".
     { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend inactive on stable compiler; x25519 unaffected; snow 0.9 pins curve25519-dalek ^4" },
 ]
 

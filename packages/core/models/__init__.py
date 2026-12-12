@@ -18,15 +18,6 @@ from packages.core.models.attack_path import (
     InputSourceRecord,
     TaintFlowStatus,
 )
-from packages.core.models.extensions import (
-    ContinuousReassessmentPlan,
-    PackageUpgradeProposal,
-    ReassessmentTriggerType,
-    RuntimeEvidenceReport,
-    RuntimeObservationRecord,
-    SimulatedVulnerabilityDelta,
-    WhatIfSimulationReport,
-)
 from packages.core.models.base import VEXReachBaseModel
 from packages.core.models.discovery import (
     AssessmentTarget,
@@ -43,6 +34,15 @@ from packages.core.models.discovery import (
 )
 from packages.core.models.discovery import (
     VulnerabilityRecord as DiscoveryVulnerabilityRecord,
+)
+from packages.core.models.extensions import (
+    ContinuousReassessmentPlan,
+    PackageUpgradeProposal,
+    ReassessmentTriggerType,
+    RuntimeEvidenceReport,
+    RuntimeObservationRecord,
+    SimulatedVulnerabilityDelta,
+    WhatIfSimulationReport,
 )
 from packages.core.models.intelligence import (
     AdvisoryRecord,

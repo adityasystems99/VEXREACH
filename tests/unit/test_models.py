@@ -2,6 +2,7 @@
 
 import pytest
 from pydantic import ValidationError
+
 from packages.core.models.openvex import (
     OpenVEXDocument,
     VEXJustification,
@@ -15,7 +16,6 @@ from packages.core.models.reachability import (
 from packages.core.models.vulnerability import (
     NormalizedDependency,
     VulnerabilityRecord,
-    VulnerableSymbolSignature,
 )
 
 
@@ -68,7 +68,9 @@ def test_openvex_document_serialization() -> None:
         products=["pkg:pypi/requests@2.28.1"],
         status=VEXStatus.NOT_AFFECTED,
         justification=VEXJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH,
-        impact_statement="Call graph analysis confirms requests.sessions.Session.send is never invoked.",
+        impact_statement=(
+            "Call graph analysis confirms requests.sessions.Session.send is never invoked."
+        ),
     )
 
     doc = OpenVEXDocument(
@@ -81,10 +83,7 @@ def test_openvex_document_serialization() -> None:
     assert "@id" in data
     assert len(data["statements"]) == 1
     assert data["statements"][0]["status"] == "not_affected"
-    assert (
-        data["statements"][0]["justification"]
-        == "vulnerable_code_not_in_execute_path"
-    )
+    assert data["statements"][0]["justification"] == "vulnerable_code_not_in_execute_path"
 
 
 @pytest.mark.unit

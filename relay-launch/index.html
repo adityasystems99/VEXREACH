@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private Relay Protocol</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Pinned full-viewport canvas -->
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <!-- Scroll track (900vh tall, drives the timeline) -->
+  <div id="scroll-track">
+    <!-- Copy blocks: fixed-positioned, faded by JS -->
+    <div id="copy-layer" aria-live="polite">
+      <div class="copy-block" data-index="0">
+        <h2 class="copy-headline">Send first.<br>Be seen later.</h2>
+        <p class="copy-sub">A private relay that separates identity from destination.</p>
+      </div>
+      <div class="copy-block" data-index="1">
+        <h2 class="copy-headline">Routed through<br>trusted shadows.</h2>
+        <p class="copy-sub">[Your traffic is relayed through multiple independent hops so no single node ever sees both who you are and where you're going.]</p>
+      </div>
+      <div class="copy-block" data-index="2">
+        <h2 class="copy-headline">Layers peel<br>at every hop.</h2>
+        <p class="copy-sub">[Each relay strips one layer of encryption, revealing only the next destination — never the origin or the payload.]</p>
+      </div>
+      <div class="copy-block" data-index="3">
+        <h2 class="copy-headline">No node<br>remembers you.</h2>
+        <p class="copy-sub">[Relay nodes are unlinkable, ephemerally keyed, and rotate on a schedule no single operator controls.]</p>
+      </div>
+      <div class="copy-block" data-index="4">
+        <h2 class="copy-headline">Honest about<br>the trade-off.</h2>
+        <p class="copy-sub">[Every additional hop adds latency. We measure it, report it, and let you choose your privacy–speed balance.]</p>
+      </div>
+      <div class="copy-block" data-index="5">
+        <h2 class="copy-headline">Be someone else's<br>first hop.</h2>
+        <p class="copy-sub">Strengthen the network by running a relay node.</p>
+        <a href="#join" class="cta-button">Run a relay</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scroll-progress indicator -->
+  <div id="progress-track" aria-hidden="true">
+    <div id="progress-thumb"></div>
+    <div class="tick" style="top:0%"></div>
+    <div class="tick" style="top:17%"></div>
+    <div class="tick" style="top:33%"></div>
+    <div class="tick" style="top:50%"></div>
+    <div class="tick" style="top:67%"></div>
+    <div class="tick" style="top:83%"></div>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

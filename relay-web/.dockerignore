@@ -1,0 +1,15 @@
+# Build context allowlist: only what `next build` needs.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!next-env.d.ts
+!postcss.config.mjs
+!tailwind.config.ts
+!tsconfig.json
+!src/
+!public/
+# Never send local secrets or build output into the image.
+**/.env*
+**/node_modules
+**/.next

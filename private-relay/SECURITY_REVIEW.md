@@ -120,3 +120,35 @@
   - Exit single-resolution SSRF checks (`SEC-204`), bounded DNS timeout (`SEC-201`), non-followed redirects, accept semaphore (`SEC-202`), and keypair validation (`SEC-203`).
 - **Properties Tested Only Locally:** Loopback TCP sockets (`127.0.0.1`) via `allow_loopback_for_test = true` + `allowed_targets` in test/demo Exit configs; multi-host WAN latency, Docker/Linux cgroups (`DEFERRED`), and real external TLS targets remain untested.
 - **Required Independent Audit Work Before Any Production Use:** External protocol cryptography review (`Noise_IK`/`Noise_NK` `D-08` exporter & `D-09` rekeying), Exit SSRF penetration testing, `cargo-fuzz` harness over wire/cell decoders, and `cargo-audit` CVE scanning.
+
+---
+
+## 4. Addendum — 2026-12-12 deployment-hardening review
+
+Original findings above are preserved as written. New and updated items:
+
+### `[SEC-205]` update — **Low (Partially remediated)**
+Exit now validates the full DNS answer (one forbidden address still denies all), then tries up to
+`MAX_CONNECT_CANDIDATES = 4` validated, deduplicated addresses in answer order, connect phase only
+(the request is sent once), each attempt bounded by an equal share of `destination_io_timeout_ms`
+inside the existing total deadline. Tests: `failover_candidates_require_whole_answer_valid_dedup_and_cap_sec_205`
+(network) and `exit_fails_over_to_next_validated_address_sec_205` (relay). OS-resolver trust is unchanged.
+
+### `[SEC-206]` Silent relay identity rotation on re-apply — **High (Remediated)**
+`keygen-job.yaml` published with `kubectl apply` and had `ttlSecondsAfterFinished: 600`. Any
+`kubectl apply -k k8s/` more than 10 minutes after install recreated the Job, generated new keys
+and overwrote all Secrets and pinned-key ConfigMaps while running pods kept the old keys
+(outage on the next restart; client configs mismatched). Confirmed by read-only `kubectl diff -k`
+on the live cluster. Fix: create-only publisher that exits 0 when all 7 objects exist and refuses
+partial sets; Role reduced to `create` + named `get`. Tests: `tests/unit/test_private_relay_manifests.py`
+(executes the real publisher script against a fake kubectl for 7/7, 0/7 and 3/7 states).
+
+### `[SEC-207]` Zero-key ConfigMaps clobbering live identities — **High (Remediated)**
+`configmaps.yaml` (all-zero placeholder keys) was in the kustomization, so every re-apply reverted
+the keygen-published relay ConfigMaps. Moved to `configmaps.example.yaml` (not applied).
+`scripts/check_manifests.py` (CI and pytest) now fails if identity ConfigMaps/Secrets, extra Jobs,
+keygen `update/patch`, `kubectl apply` in the publisher, or pod-hardening regressions appear.
+
+### `[SEC-208]` Mutable image tag in manifests — **Medium (Mitigated)**
+Deployments referenced `private-relay:v0.1`. Kustomize `images:` now centralizes the tag and
+`scripts/deploy-kind.ps1` deploys a commit-derived tag and verifies running image IDs.

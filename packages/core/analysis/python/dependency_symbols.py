@@ -6,6 +6,7 @@ import ast
 import functools
 import importlib.metadata
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,7 +17,13 @@ from packages.core.models.reachability import (
     DependencySymbolResolutionStatus,
     VulnerabilitySymbolManifest,
 )
-from packages.core.utils.safe_path import PathTraversalError, calculate_file_sha256, safe_resolve_path
+from packages.core.utils.safe_path import (
+    PathTraversalError,
+    calculate_file_sha256,
+    safe_resolve_path,
+)
+
+logger = logging.getLogger(__name__)
 
 WELL_KNOWN_PYPI_TO_IMPORT_MAP: dict[str, tuple[str, ...]] = {
     "pyyaml": ("yaml",),
@@ -82,8 +89,8 @@ def _installed_dist_module_map() -> dict[str, tuple[str, ...]]:
         for top_pkg, dists in pkg_dists.items():
             for dist in dists:
                 mapping.setdefault(canonicalize_pypi_name(dist), set()).add(top_pkg)
-    except Exception:
-        pass
+    except Exception:  # metadata backends vary; degrade to an empty mapping
+        logger.debug("Python distribution metadata unavailable", exc_info=True)
     return {k: tuple(sorted(v)) for k, v in mapping.items()}
 
 
@@ -99,15 +106,13 @@ class DependencySymbolResolver:
             p.resolve() for p in (dependency_source_dirs or []) if p.is_dir()
         ]
         self._explicit_package_map: dict[str, list[str]] = {
-            canonicalize_pypi_name(k): list(v)
-            for k, v in (explicit_package_map or {}).items()
+            canonicalize_pypi_name(k): list(v) for k, v in (explicit_package_map or {}).items()
         }
         self._dist_to_modules = self._build_dist_module_map()
 
     def _build_dist_module_map(self) -> dict[str, list[str]]:
         mapping: dict[str, set[str]] = {
-            canonicalize_pypi_name(k): set(v)
-            for k, v in WELL_KNOWN_PYPI_TO_IMPORT_MAP.items()
+            canonicalize_pypi_name(k): set(v) for k, v in WELL_KNOWN_PYPI_TO_IMPORT_MAP.items()
         }
 
         # Read dist-info top_level.txt if unpacked wheel/site-packages passed as dependency source
@@ -248,9 +253,7 @@ class DependencySymbolResolver:
             )
 
         rel_symbol = (
-            qual[len(candidate.module) + 1 :]
-            if qual.startswith(f"{candidate.module}.")
-            else qual
+            qual[len(candidate.module) + 1 :] if qual.startswith(f"{candidate.module}.") else qual
         )
         for mod_file in module_files:
             if self._ast_contains_symbol(mod_file, rel_symbol, candidate.symbol_type):
@@ -311,9 +314,7 @@ class DependencySymbolResolver:
         return found
 
     @staticmethod
-    def _ast_contains_symbol(
-        file_path: Path, rel_symbol: str, symbol_type: str
-    ) -> bool:
+    def _ast_contains_symbol(file_path: Path, rel_symbol: str, symbol_type: str) -> bool:
         try:
             tree = ast.parse(
                 file_path.read_text(encoding="utf-8-sig"),
@@ -341,9 +342,7 @@ class DependencySymbolResolver:
         return False
 
 
-def _find_in_body(
-    stmts: list[ast.stmt], parts: list[str], *, symbol_type: str
-) -> bool:
+def _find_in_body(stmts: list[ast.stmt], parts: list[str], *, symbol_type: str) -> bool:
     head = parts[0]
     rest = parts[1:]
 

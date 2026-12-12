@@ -75,9 +75,7 @@ class OpenVEXOrchestrator:
 
         updated_result = discovery_result.model_copy(update={"policy_evaluation": report})
         if artifacts is not None and self._evidence_store is not None:
-            self._evidence_store.persist_assessment(
-                artifacts=artifacts, result=updated_result
-            )
+            self._evidence_store.persist_assessment(artifacts=artifacts, result=updated_result)
 
         logger.info(
             "Generated OpenVEX v%d document (%s) status_counts=%s",

@@ -121,7 +121,8 @@ class TrivyReportParser:
         # Guard against silently treating arbitrary JSON objects (e.g., {"foo": "bar"})
         # as a clean Trivy scan with zero vulnerabilities.
         has_trivy_marker = any(
-            key in raw_payload for key in ("SchemaVersion", "Results", "ArtifactType", "ArtifactName")
+            key in raw_payload
+            for key in ("SchemaVersion", "Results", "ArtifactType", "ArtifactName")
         )
         if not has_trivy_marker:
             raise TrivyParseError(

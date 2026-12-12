@@ -192,13 +192,15 @@ data:
       evaluation_interval: 5s
     rule_files:
       - "/etc/prometheus/alerts/*.yml"
+    # Namespace-relative service names (resolved via the pod DNS search path) so the
+    # stack works under any kustomize namespace override and any cluster domain.
     scrape_configs:
       - job_name: "private-relay-entry"
         static_configs:
-          - targets: ["private-relay-entry-metrics.private-relay.svc.cluster.local:9091"]
+          - targets: ["private-relay-entry-metrics:9091"]
       - job_name: "private-relay-middle"
         static_configs:
-          - targets: ["private-relay-middle-metrics.private-relay.svc.cluster.local:9091"]
+          - targets: ["private-relay-middle-metrics:9091"]
       - job_name: "private-relay-exit"
         static_configs:
-          - targets: ["private-relay-exit-metrics.private-relay.svc.cluster.local:9091"]
+          - targets: ["private-relay-exit-metrics:9091"]

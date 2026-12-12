@@ -1,6 +1,6 @@
 """Canonical Pydantic domain models for the VEXReach Discovery Engine."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,7 @@ def _coerce_path_to_str(value: Any) -> Any:
     return value
 
 
-class TargetType(str, Enum):
+class TargetType(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Supported assessment target types."""
 
     FILESYSTEM = "filesystem"
@@ -33,7 +33,7 @@ class TargetType(str, Enum):
     CONTAINER_IMAGE = "container_image"
 
 
-class ScanStatus(str, Enum):
+class ScanStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Execution outcome of a discovery scan."""
 
     COMPLETED = "completed"
@@ -41,7 +41,7 @@ class ScanStatus(str, Enum):
     FAILED = "failed"
 
 
-class SBOMCompletenessStatus(str, Enum):
+class SBOMCompletenessStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Completeness state of the generated or ingested SBOM."""
 
     COMPLETE = "complete"
@@ -49,7 +49,7 @@ class SBOMCompletenessStatus(str, Enum):
     FAILED = "failed"
 
 
-class DependencyScope(str, Enum):
+class DependencyScope(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Relationship of a package to the application root."""
 
     DIRECT = "direct"
@@ -57,7 +57,7 @@ class DependencyScope(str, Enum):
     UNKNOWN = "unknown"
 
 
-class SeverityLevel(str, Enum):
+class SeverityLevel(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Normalized vulnerability severity categories."""
 
     CRITICAL = "CRITICAL"
@@ -85,7 +85,7 @@ class AssessmentTarget(VEXReachBaseModel):
         description="Kind of target scanned",
     )
     created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
         description="UTC timestamp when target validation occurred",
     )
     detected_ecosystems: list[str] = Field(
@@ -112,7 +112,7 @@ class ScanMetadata(VEXReachBaseModel):
         description="Detected scanner semantic version, or None if unavailable",
     )
     scan_started_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     scan_completed_at: datetime | None = Field(default=None)
     scan_status: ScanStatus = Field(default=ScanStatus.FAILED)
@@ -196,7 +196,7 @@ class VulnerabilityRecord(VEXReachBaseModel):
     primary_url: str | None = Field(default=None)
     source: str = Field(default="trivy", min_length=1)
     detection_timestamp: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     title: str | None = Field(default=None)
     cwe_ids: list[str] = Field(default_factory=list)
@@ -255,7 +255,9 @@ class DiscoveryResult(VEXReachBaseModel):
     )
     risk_assessment: RiskIntelligenceReport | None = Field(
         default=None,
-        description="Explainable Risk Intelligence report correlating CVSS, EPSS, KEV, and reachability",
+        description=(
+            "Explainable Risk Intelligence report correlating CVSS, EPSS, KEV, and reachability"
+        ),
     )
     runtime_evidence: RuntimeEvidenceReport | None = Field(
         default=None,

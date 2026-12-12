@@ -22,6 +22,10 @@ Completing the end-to-end Python MVP requires translating multi-engine evidence 
    - `VEXStatement` enforces OpenVEX 0.2.0 invariants directly at the Pydantic validation boundary (`not_affected` requires `justification` or `impact_statement`; `justification` is forbidden on other statuses).
    - `SQLiteVEXStore` tracks monotonic OpenVEX document versions (`v1`, `v2`, ...) with SHA-256 hashes per target inside `.vexreach/vexreach.db`.
 
+## Addendum (2026-12-11): candidate-manifest completeness and provenance
+
+The original gate verified that each candidate symbol *exists* in dependency source, which does not prove the list of candidates is complete or that a symbol actually contains the vulnerability. `not_affected` now also requires: the manifest entry declares `coverage: "complete"` (default `"unknown"`; AI/patch-generated entries are always `"unknown"`), the number of reachability results equals the declared candidate count, every candidate comes from a curated/patch/maintainer/user source with `verified` or `high` confidence (never `ai_assisted_unverified`), and both an intelligence report and a correlated advisory record for the finding exist. Static path search budget exhaustion is reported as `analysis_incomplete`.
+
 ## Consequences
 
 - **Positive:** Eliminates silent false negatives from missing dependency ASTs, unresolved dynamic Python constructs, partial SBOMs, or scanner-vs-advisory disagreements, and ensures every emitted `.vex.json` passes OpenVEX 0.2.0 structural checks.

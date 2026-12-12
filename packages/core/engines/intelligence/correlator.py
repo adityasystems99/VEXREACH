@@ -18,10 +18,13 @@ _PEP503_RE = re.compile(r"[-_.]+")
 
 
 def normalize_vulnerability_id(raw_id: str) -> str:
-    """Conservatively normalize canonical vulnerability identifier casing without altering tokens."""
+    """Conservatively normalize canonical vulnerability identifier
+    casing without altering tokens.
+    """
     stripped = raw_id.strip()
     upper = stripped.upper()
-    # Canonical uppercase prefixes for standard registries while preserving case-sensitive IDs elsewhere
+    # Canonical uppercase prefixes for standard registries while preserving case-sensitive IDs
+    # elsewhere
     for prefix in ("CVE-", "GHSA-", "PYSEC-", "GO-", "RUSTSEC-", "OSV-", "DSA-", "DLA-", "ALSA-"):
         if upper.startswith(prefix):
             if prefix == "GHSA-":
@@ -148,9 +151,11 @@ class VulnerabilityCorrelator:
                 # Never merge unrelated vulnerabilities solely because they share a package name.
                 continue
 
-            pkg_matched, pkg_ranges, pkg_evals, range_warnings = self.evaluate_package_against_advisory(
-                package=package,
-                advisory=adv,
+            pkg_matched, pkg_ranges, pkg_evals, range_warnings = (
+                self.evaluate_package_against_advisory(
+                    package=package,
+                    advisory=adv,
+                )
             )
             warnings.extend(range_warnings)
 
@@ -190,7 +195,8 @@ class VulnerabilityCorrelator:
                 if osv_fixed and finding.fixed_version not in osv_fixed:
                     warnings.append(
                         f"Fixed version mismatch for '{finding.vulnerability_id}': "
-                        f"scanner reported '{finding.fixed_version}', OSV lists {sorted(osv_fixed)}."
+                        f"scanner reported '{finding.fixed_version}', OSV lists "
+                        f"{sorted(osv_fixed)}."
                     )
 
             if conflicts:
@@ -235,8 +241,10 @@ class VulnerabilityCorrelator:
                         advisory_id=adv.advisory_id,
                         outcome=CorrelationOutcome.AUTHORITATIVE_ALIAS_MATCH,
                         reason=(
-                            f"Scanner identifier '{finding.vulnerability_id}' matched authoritative "
-                            f"alias in OSV advisory '{adv.advisory_id}' for package '{package.name}' "
+                            f"Scanner identifier '{finding.vulnerability_id}' matched "
+                            f"authoritative "
+                            f"alias in OSV advisory '{adv.advisory_id}' for package "
+                            f"'{package.name}' "
                             f"(version status: {agg_ver_status.value})."
                         ),
                         matched_identifiers=matched_ids,

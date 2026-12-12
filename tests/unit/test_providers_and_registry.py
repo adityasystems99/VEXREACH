@@ -80,7 +80,11 @@ def test_gemini_openrouter_retries_and_credential_guard() -> None:
         )
 
     gem = build_llm_provider(
-        Settings(llm_provider="gemini", llm_model="gemini-2.5-flash", llm_api_key=SecretStr("secret-gem-key")),
+        Settings(
+            llm_provider="gemini",
+            llm_model="gemini-2.5-flash",
+            llm_api_key=SecretStr("secret-gem-key"),
+        ),
         http_client=httpx.Client(transport=httpx.MockTransport(gemini_handler)),
     )
     assert isinstance(gem, GeminiLLMProvider)
@@ -100,7 +104,11 @@ def test_gemini_openrouter_retries_and_credential_guard() -> None:
                                 {
                                     "mechanism_summary": "YAML code exec",
                                     "candidate_symbols": [
-                                        {"module": "yaml", "qualified_name": "yaml.load", "symbol_type": "function"}
+                                        {
+                                            "module": "yaml",
+                                            "qualified_name": "yaml.load",
+                                            "symbol_type": "function",
+                                        }
                                     ],
                                 }
                             )

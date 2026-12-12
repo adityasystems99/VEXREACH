@@ -143,7 +143,8 @@ def _ge_introduced(
 ) -> tuple[bool | None, str | None]:
     """Evaluate installed >= introduced, honoring OSV sentinel '0'."""
     if intro_val.strip() == "0":
-        # Still verify installed itself is parseable under the scheme so garbage versions stay UNKNOWN.
+        # Still verify installed itself is parseable under the scheme so garbage versions stay
+        # UNKNOWN.
         cmp_self, err = _compare_versions(installed, installed, range_type, ecosystem)
         if cmp_self is None:
             return None, err
@@ -203,7 +204,8 @@ class VersionRangeEvaluator:
         if not affected_range.events:
             if affected_range.affected_versions:
                 # Explicit versions list present without ranges, and installed not in list:
-                # only claim NOT_AFFECTED if ecosystem supports exact/canonical check; otherwise cautious.
+                # only claim NOT_AFFECTED if ecosystem supports exact/canonical check; otherwise
+                # cautious.
                 return VersionEvaluationResult(
                     advisory_id=advisory_id,
                     package_id=package_id,
@@ -224,7 +226,9 @@ class VersionRangeEvaluator:
                 installed_version=clean_installed,
                 ecosystem=eco,
                 status=VersionMatchStatus.UNKNOWN,
-                explanation="Advisory affected entry contains neither version ranges nor explicit versions.",
+                explanation=(
+                    "Advisory affected entry contains neither version ranges nor explicit versions."
+                ),
                 matched_range_type=affected_range.range_type.value,
                 evaluated_events=[],
                 fixed_versions=fixed_list,
@@ -288,7 +292,8 @@ class VersionRangeEvaluator:
                     interval_statuses.append(
                         (
                             VersionMatchStatus.UNKNOWN,
-                            f"Encountered 'fixed' ({ev.value}) without preceding 'introduced' event.",
+                            f"Encountered 'fixed' ({ev.value}) without preceding 'introduced' "
+                            f"event.",
                         )
                     )
                     continue
@@ -303,7 +308,8 @@ class VersionRangeEvaluator:
                     interval_statuses.append(
                         (
                             VersionMatchStatus.UNKNOWN,
-                            f"Encountered 'last_affected' ({ev.value}) without preceding 'introduced' event.",
+                            f"Encountered 'last_affected' ({ev.value}) without preceding "
+                            f"'introduced' event.",
                         )
                     )
                     continue
@@ -432,7 +438,9 @@ class VersionRangeEvaluator:
 
     @staticmethod
     def aggregate_statuses(evaluations: list[VersionEvaluationResult]) -> VersionMatchStatus:
-        """Aggregate multiple range evaluations conservatively (AFFECTED > UNKNOWN > NOT_AFFECTED)."""
+        """Aggregate multiple range evaluations conservatively
+        (AFFECTED > UNKNOWN > NOT_AFFECTED).
+        """
         if not evaluations:
             return VersionMatchStatus.UNKNOWN
         statuses = {ev.status for ev in evaluations}

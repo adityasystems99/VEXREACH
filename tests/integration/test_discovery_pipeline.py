@@ -158,7 +158,9 @@ def test_orchestrator_clean_scan_mocked_trivy(tmp_path: Path) -> None:
         settings=Settings(default_output_dir=tmp_path),
         trivy_client=fake_trivy,
     )
-    result, _ = orchestrator.run_discovery(target_path=SAMPLE_APP_DIR, output_dir=tmp_path / "clean")
+    result, _ = orchestrator.run_discovery(
+        target_path=SAMPLE_APP_DIR, output_dir=tmp_path / "clean"
+    )
 
     assert result.scan_metadata.scan_status == ScanStatus.COMPLETED
     assert len(result.packages) == 4

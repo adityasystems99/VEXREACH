@@ -1,6 +1,6 @@
 """Bidirectional mapping between VEXReach canonical models and OSV.dev v1 API schemas."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from packages.core.engines.discovery.normalizer import parse_purl
@@ -90,8 +90,8 @@ def _parse_osv_timestamp(raw_ts: str | None) -> datetime | None:
     try:
         dt = datetime.fromisoformat(normalized)
         if dt.tzinfo is None:
-            return dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
     except ValueError:
         return None
 
@@ -189,8 +189,7 @@ def map_osv_to_advisory(
         affected_ranges.extend(_map_affected_entry(affected_item))
 
     references = [
-        AdvisoryReference(ref_type=ref.type or "WEB", url=ref.url)
-        for ref in osv_vuln.references
+        AdvisoryReference(ref_type=ref.type or "WEB", url=ref.url) for ref in osv_vuln.references
     ]
 
     severities = [
@@ -203,7 +202,8 @@ def map_osv_to_advisory(
         for sev in osv_vuln.severity
     ]
 
-    # Also capture ecosystem-level severity string if present in database_specific without guessing CVSS
+    # Also capture ecosystem-level severity string if present in database_specific without guessing
+    # CVSS
     db_severity = osv_vuln.database_specific.get("severity")
     if isinstance(db_severity, str) and db_severity.strip():
         severities.append(

@@ -100,7 +100,9 @@ BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
 
 
 def run_benchmark() -> dict[str, Any]:
-    """Execute all Python reachability benchmark cases and measure actual timing & classification."""
+    """Execute all Python reachability benchmark cases and measure
+    actual timing & classification.
+    """
     analyzer = PythonReachabilityAnalyzer()
     results_rows: list[dict[str, Any]] = []
     exact_matches = 0
@@ -135,7 +137,8 @@ def run_benchmark() -> dict[str, Any]:
         if matched:
             exact_matches += 1
 
-        # False-safe check: claiming NO_PATH when expected state is REACHABLE or uncertain/unresolved
+        # False-safe check: claiming NO_PATH when expected state is REACHABLE or
+        # uncertain/unresolved
         if (
             ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET.value in observed
             and ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET.value not in expected
@@ -167,8 +170,12 @@ def run_benchmark() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run reproducible VEXReach Python reachability benchmark.")
-    parser.add_argument("--output-json", type=Path, default=None, help="Optional output file for JSON report.")
+    parser = argparse.ArgumentParser(
+        description="Run reproducible VEXReach Python reachability benchmark."
+    )
+    parser.add_argument(
+        "--output-json", type=Path, default=None, help="Optional output file for JSON report."
+    )
     args = parser.parse_args(argv)
     summary = run_benchmark()
     rendered = json.dumps(summary, indent=2)
@@ -176,7 +183,12 @@ def main(argv: list[str] | None = None) -> int:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)
         args.output_json.write_text(rendered, encoding="utf-8")
     print(rendered)
-    return 0 if summary["false_safe_regressions"] == 0 and summary["exact_matches"] == summary["total_cases"] else 1
+    return (
+        0
+        if summary["false_safe_regressions"] == 0
+        and summary["exact_matches"] == summary["total_cases"]
+        else 1
+    )
 
 
 if __name__ == "__main__":

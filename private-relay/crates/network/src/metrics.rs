@@ -43,6 +43,10 @@ pub struct RelayMetrics {
     pub requests_failed_total: AtomicU64,
     pub destination_connect_failures_total: AtomicU64,
     pub ssrf_denials_total: AtomicU64,
+    /// Breakdown of destination policy denials by bounded reason (subset of `ssrf_denials_total`).
+    pub dest_denials_malformed_total: AtomicU64,
+    pub dest_denials_not_allowlisted_total: AtomicU64,
+    pub dest_denials_address_range_total: AtomicU64,
     pub timeouts_total: AtomicU64,
     pub payload_too_large_total: AtomicU64,
     pub protocol_violations_total: AtomicU64,
@@ -86,6 +90,9 @@ impl RelayMetrics {
             requests_failed_total: AtomicU64::new(0),
             destination_connect_failures_total: AtomicU64::new(0),
             ssrf_denials_total: AtomicU64::new(0),
+            dest_denials_malformed_total: AtomicU64::new(0),
+            dest_denials_not_allowlisted_total: AtomicU64::new(0),
+            dest_denials_address_range_total: AtomicU64::new(0),
             timeouts_total: AtomicU64::new(0),
             payload_too_large_total: AtomicU64::new(0),
             protocol_violations_total: AtomicU64::new(0),
@@ -185,6 +192,19 @@ impl RelayMetrics {
 
     pub fn inc_ssrf_denied(&self) {
         self.ssrf_denials_total.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Records the bounded reason for a destination policy denial. DNS failures are tracked by
+    /// `destination_connect_failures_total` instead and are ignored here.
+    pub fn inc_destination_denial(&self, reason: crate::policy::DestinationDenialReason) {
+        use crate::policy::DestinationDenialReason as R;
+        let counter = match reason {
+            R::Malformed => &self.dest_denials_malformed_total,
+            R::NotAllowlisted => &self.dest_denials_not_allowlisted_total,
+            R::AddressRange => &self.dest_denials_address_range_total,
+            R::DnsFailure => return,
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn inc_timeouts(&self) {
@@ -305,9 +325,14 @@ impl RelayMetrics {
              # HELP private_relay_destination_connect_failures_total Failed outbound destination TCP or DNS operations\n\
              # TYPE private_relay_destination_connect_failures_total counter\n\
              private_relay_destination_connect_failures_total{{role=\"{role}\",node=\"{safe_node_id}\"}} {dest_conn_fail}\n\
-             # HELP private_relay_ssrf_denials_total SSRF destination policy blocks\n\
+             # HELP private_relay_ssrf_denials_total All exit destination policy denials (allowlist, address range, malformed)\n\
              # TYPE private_relay_ssrf_denials_total counter\n\
              private_relay_ssrf_denials_total{{role=\"{role}\",node=\"{safe_node_id}\"}} {ssrf_denials}\n\
+             # HELP private_relay_destination_denials_total Exit destination policy denials by bounded reason\n\
+             # TYPE private_relay_destination_denials_total counter\n\
+             private_relay_destination_denials_total{{role=\"{role}\",node=\"{safe_node_id}\",reason=\"malformed\"}} {dd_malformed}\n\
+             private_relay_destination_denials_total{{role=\"{role}\",node=\"{safe_node_id}\",reason=\"not_allowlisted\"}} {dd_allowlist}\n\
+             private_relay_destination_denials_total{{role=\"{role}\",node=\"{safe_node_id}\",reason=\"address_range\"}} {dd_range}\n\
              # HELP private_relay_timeouts_total Destination or link timeouts\n\
              # TYPE private_relay_timeouts_total counter\n\
              private_relay_timeouts_total{{role=\"{role}\",node=\"{safe_node_id}\"}} {timeouts}\n\
@@ -345,6 +370,9 @@ impl RelayMetrics {
             requests_failed = self.requests_failed_total.load(Ordering::Relaxed),
             dest_conn_fail = self.destination_connect_failures_total.load(Ordering::Relaxed),
             ssrf_denials = self.ssrf_denials_total.load(Ordering::Relaxed),
+            dd_malformed = self.dest_denials_malformed_total.load(Ordering::Relaxed),
+            dd_allowlist = self.dest_denials_not_allowlisted_total.load(Ordering::Relaxed),
+            dd_range = self.dest_denials_address_range_total.load(Ordering::Relaxed),
             timeouts = self.timeouts_total.load(Ordering::Relaxed),
             oversized = self.payload_too_large_total.load(Ordering::Relaxed),
             violations = self.protocol_violations_total.load(Ordering::Relaxed),

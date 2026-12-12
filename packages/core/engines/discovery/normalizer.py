@@ -279,9 +279,7 @@ class DiscoveryNormalizer:
                 parsed_purl = parse_purl(comp.purl)
                 raw_pkg_type = props.get("aquasecurity:trivy:PkgType")
                 ecosystem = (
-                    parsed_purl.ecosystem
-                    if parsed_purl
-                    else normalize_ecosystem(raw_pkg_type)
+                    parsed_purl.ecosystem if parsed_purl else normalize_ecosystem(raw_pkg_type)
                 )
                 version = comp.version.strip() if comp.version and comp.version.strip() else None
                 purl = comp.purl.strip() if comp.purl and comp.purl.strip() else None
@@ -353,7 +351,8 @@ class DiscoveryNormalizer:
                         ):
                             matched.dependency_scope = trivy_scope
                     elif cyclonedx_result is None:
-                        # Only synthesize packages from Trivy Results[].Packages when SBOM was unavailable.
+                        # Only synthesize packages from Trivy Results[].Packages when SBOM was
+                        # unavailable.
                         pkg_id = _make_package_id(
                             ecosystem=block_ecosystem,
                             name=raw_pkg.name,

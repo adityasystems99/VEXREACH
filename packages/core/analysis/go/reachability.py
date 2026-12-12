@@ -19,7 +19,6 @@ from packages.core.models.discovery import (
     VulnerabilityRecord,
 )
 from packages.core.models.reachability import (
-    AnalysisDiagnostic,
     EntryPointConfig,
     StaticReachabilityReport,
     SymbolPackageTarget,
@@ -70,13 +69,16 @@ def resolve_go_executable(settings: Settings) -> str:
                 return str(win_cand)
 
     raise GoToolchainNotFoundError(
-        f"Go binary '{settings.go_path}' not found on PATH and no precompiled go_analyzer_binary_path provided."
+        f"Go binary '{settings.go_path}' not found on PATH and no precompiled "
+        f"go_analyzer_binary_path provided."
     )
 
 
 @functools.lru_cache(maxsize=4)
 def _compile_cached_worker(go_exe: str) -> str:
-    """Compile packages/core/analysis/go_worker once per process into temp cache without target code execution."""
+    """Compile packages/core/analysis/go_worker once per process into temp cache without target code
+    execution.
+    """
     if not _GO_WORKER_DIR.is_dir():
         raise GoAnalyzerExecutionError(f"Go worker module directory missing: {_GO_WORKER_DIR}")
 
@@ -101,7 +103,8 @@ def _compile_cached_worker(go_exe: str) -> str:
         (cache_root / "go-build").mkdir(parents=True, exist_ok=True)
         (cache_root / "go-tmp").mkdir(parents=True, exist_ok=True)
 
-        proc = subprocess.run(
+        # Fixed argv (no shell); go_exe comes from PATH lookup, not from the target.
+        proc = subprocess.run(  # noqa: S603
             [go_exe, "build", "-o", str(out_bin), "./cmd/vexreach-go-analyze"],
             cwd=str(_GO_WORKER_DIR),
             env=env,
@@ -112,7 +115,8 @@ def _compile_cached_worker(go_exe: str) -> str:
         )
         if proc.returncode != 0:
             raise GoAnalyzerExecutionError(
-                f"Failed to compile Go static analyzer worker (rc={proc.returncode}): {proc.stderr.strip()}"
+                f"Failed to compile Go static analyzer worker (rc={proc.returncode}): "
+                f"{proc.stderr.strip()}"
             )
     return str(out_bin)
 
@@ -126,7 +130,7 @@ def repository_contains_go(target_path: Path | str) -> bool:
         return False
     if (root / "go.mod").is_file():
         return True
-    for cur_root, dirs, files in os.walk(root):
+    for _cur_root, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in {".git", ".venv", "venv", "node_modules", "vendor"}]
         if any(f.endswith(".go") and not f.endswith("_test.go") for f in files):
             return True
@@ -143,14 +147,16 @@ def repository_contains_python(target_path: Path | str) -> bool:
     for name in ("pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "poetry.lock"):
         if (root / name).is_file():
             return True
-    for cur_root, dirs, files in os.walk(root):
+    for _cur_root, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in {".git", ".venv", "venv", "node_modules"}]
         if any(f.endswith(".py") for f in files):
             return True
     return False
 
 
-def merge_reachability_bundles(bundles: list[ReachabilityAnalysisBundle]) -> ReachabilityAnalysisBundle:
+def merge_reachability_bundles(
+    bundles: list[ReachabilityAnalysisBundle],
+) -> ReachabilityAnalysisBundle:
     """Merge multi-language (e.g. Python + Go) ReachabilityAnalysisBundles deterministically."""
     if not bundles:
         raise ValueError("Cannot merge empty reachability bundle list.")
@@ -279,7 +285,8 @@ class GoReachabilityAnalyzer:
                 cmd.extend(["--dependency-source", dep_joined])
 
             try:
-                proc = subprocess.run(
+                # Worker binary we just built; argv list, shell=False, paths resolved above.
+                proc = subprocess.run(  # noqa: S603
                     cmd,
                     shell=False,
                     capture_output=True,
@@ -297,7 +304,9 @@ class GoReachabilityAnalyzer:
                 )
 
             if not out_file.is_file():
-                raise GoAnalyzerExecutionError("Go analyzer exited zero without creating output file.")
+                raise GoAnalyzerExecutionError(
+                    "Go analyzer exited zero without creating output file."
+                )
 
             raw_bytes = out_file.read_bytes()
             if len(raw_bytes) > self._settings.max_go_output_bytes:
@@ -307,7 +316,9 @@ class GoReachabilityAnalyzer:
 
             parsed: dict[str, Any] = json.loads(raw_bytes.decode("utf-8"))
             if "report" not in parsed or "call_graph" not in parsed:
-                raise GoAnalyzerExecutionError("Go analyzer output missing 'report' or 'call_graph'.")
+                raise GoAnalyzerExecutionError(
+                    "Go analyzer output missing 'report' or 'call_graph'."
+                )
 
             report_dict = dict(parsed["report"])
             if manifest_sha256:

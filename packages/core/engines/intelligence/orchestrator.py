@@ -1,6 +1,8 @@
-"""Vulnerability Intelligence Engine orchestrating OSV lookup, caching, correlation, and persistence."""
+"""Vulnerability Intelligence Engine orchestrating OSV lookup, caching, correlation, and
+persistence.
+"""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from packages.core.config.settings import Settings, get_settings
@@ -20,7 +22,6 @@ from packages.core.integrations.osv.schemas import (
 from packages.core.models.discovery import DiscoveryResult, PackageRecord, VulnerabilityRecord
 from packages.core.models.intelligence import (
     AdvisoryRecord,
-    AffectedPackageRange,
     CorrelationEvidence,
     CorrelationOutcome,
     IntelligenceStatus,
@@ -60,7 +61,8 @@ def _build_package_query(pkg: PackageRecord) -> tuple[OSVQueryRequest | None, st
         "ecosystem_name",
         (
             f"Skipped OSV package query for '{pkg.package_id}': missing versioned PURL "
-            f"or supported OSV ecosystem/version (ecosystem='{pkg.ecosystem}', version='{pkg.version}')."
+            f"or supported OSV ecosystem/version (ecosystem='{pkg.ecosystem}', "
+            f"version='{pkg.version}')."
         ),
     )
 
@@ -152,7 +154,7 @@ class IntelligenceOrchestrator:
         refresh_cache: bool = False,
     ) -> DiscoveryResult:
         """Enrich a DiscoveryResult with OSV intelligence while preserving all original evidence."""
-        retrieved_at = datetime.now(timezone.utc)
+        retrieved_at = datetime.now(UTC)
         warnings: list[str] = []
         errors: list[str] = []
 
@@ -331,7 +333,8 @@ class IntelligenceOrchestrator:
         for adv_id, expected_mod in expected_modified_by_id.items():
             _fetch_or_load_advisory(adv_id, expected_mod)
 
-        # Only query Trivy finding IDs individually if not already covered by fetched advisories/aliases
+        # Only query Trivy finding IDs individually if not already covered by fetched
+        # advisories/aliases
         extra_finding_ids: list[str] = []
         for finding in discovery_result.vulnerabilities:
             vid = finding.vulnerability_id
@@ -414,7 +417,8 @@ class IntelligenceOrchestrator:
                 item_status = IntelligenceStatus.FAILED
             elif (
                 not matched_advs
-                or overall_corr in {CorrelationOutcome.PARTIAL_MATCH, CorrelationOutcome.CONFLICTING_EVIDENCE}
+                or overall_corr
+                in {CorrelationOutcome.PARTIAL_MATCH, CorrelationOutcome.CONFLICTING_EVIDENCE}
                 or overall_ver == VersionMatchStatus.UNKNOWN
                 or any(a.is_withdrawn for a in matched_advs)
             ):
@@ -443,7 +447,8 @@ class IntelligenceOrchestrator:
                 )
             )
 
-        # Step 5: Surface OSV-only package-version advisories not already correlated to a Trivy finding
+        # Step 5: Surface OSV-only package-version advisories not already correlated to a Trivy
+        # finding
         for pkg in discovery_result.packages:
             seen_for_pkg = correlated_adv_ids_by_pkg.get(pkg.package_id, set())
             for stub in stubs_by_pkg_id.get(pkg.package_id, []):
@@ -625,7 +630,9 @@ class IntelligenceOrchestrator:
             or any_query_failed
             or conflicting_records > 0
             or incomplete_records > 0
-            or any(rec.intelligence_status != IntelligenceStatus.ENRICHED for rec in enriched_records)
+            or any(
+                rec.intelligence_status != IntelligenceStatus.ENRICHED for rec in enriched_records
+            )
         ):
             return IntelligenceStatus.PARTIALLY_ENRICHED
 

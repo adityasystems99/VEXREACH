@@ -1,6 +1,6 @@
 """Unit tests for canonical Discovery Engine Pydantic models."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,7 @@ from packages.core.models.discovery import (
 @pytest.mark.unit
 def test_discovery_result_round_trip_and_counts() -> None:
     """Verify full DiscoveryResult creation, JSON serialization, and round-trip validation."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     target = AssessmentTarget(
         target_id="target-abc",
         target_path=Path("/tmp/sample-app"),
@@ -90,7 +90,7 @@ def test_discovery_result_round_trip_and_counts() -> None:
 @pytest.mark.unit
 def test_discovery_result_rejects_orphan_vulnerability_reference() -> None:
     """Verify referential integrity rejects vulnerabilities pointing to unknown package_id."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with pytest.raises(ValidationError, match="unknown package_id"):
         DiscoveryResult(
             target=AssessmentTarget(target_id="t1", target_path="/tmp/app", created_at=now),
@@ -110,7 +110,7 @@ def test_discovery_result_rejects_orphan_vulnerability_reference() -> None:
 @pytest.mark.unit
 def test_discovery_result_rejects_orphan_sbom_package_reference() -> None:
     """Verify referential integrity rejects SBOM package references absent from packages list."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with pytest.raises(ValidationError, match="SBOMRecord.packages references unknown"):
         DiscoveryResult(
             target=AssessmentTarget(target_id="t1", target_path="/tmp/app", created_at=now),
@@ -126,7 +126,7 @@ def test_discovery_result_rejects_orphan_sbom_package_reference() -> None:
 @pytest.mark.unit
 def test_discovery_result_rejects_duplicate_package_ids() -> None:
     """Verify duplicate package_ids are rejected."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     pkg1 = PackageRecord(package_id="dup", name="a")
     pkg2 = PackageRecord(package_id="dup", name="b")
     with pytest.raises(ValidationError, match="Duplicate package_id"):

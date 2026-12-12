@@ -25,7 +25,9 @@ class OSVPackageSpec(_OSVBoundaryModel):
             self.name and self.name.strip() and self.ecosystem and self.ecosystem.strip()
         )
         if not has_purl and not has_eco_name:
-            raise ValueError("OSVPackageSpec requires either 'purl' or both 'ecosystem' and 'name'.")
+            raise ValueError(
+                "OSVPackageSpec requires either 'purl' or both 'ecosystem' and 'name'."
+            )
         return self
 
 
@@ -150,7 +152,9 @@ class OSVVulnerability(_OSVBoundaryModel):
     database_specific: dict[str, Any] = Field(default_factory=dict)
     credits: list[dict[str, Any]] = Field(default_factory=list)
 
-    @field_validator("aliases", "related", "affected", "references", "severity", "credits", mode="before")
+    @field_validator(
+        "aliases", "related", "affected", "references", "severity", "credits", mode="before"
+    )
     @classmethod
     def _none_to_list(cls, value: Any) -> Any:
         return [] if value is None else value

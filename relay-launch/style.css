@@ -1,0 +1,169 @@
+/* ── Reset ───────────────────────────────────────────────── */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg:       #050508;
+  --amber:    #e8a33a;
+  --warm:     #fdf0d5;
+  --glow:     #fceabb;
+  --ice:      #e2f1ff;
+  --script:   'Pinyon Script', 'Playfair Display', cursive;
+  --grotesk:  'Inter', 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+html {
+  background: var(--bg);
+  color: var(--warm);
+  scroll-behavior: auto;          /* JS handles smoothness */
+}
+
+body {
+  font-family: var(--grotesk);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ── Canvas ──────────────────────────────────────────────── */
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ── Scroll track ────────────────────────────────────────── */
+#scroll-track {
+  position: relative;
+  height: 900vh;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ── Copy blocks ─────────────────────────────────────────── */
+#copy-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.copy-block {
+  position: absolute;
+  left: 6vw;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 520px;
+  opacity: 0;
+  will-change: opacity, transform;
+  pointer-events: auto;
+}
+
+.copy-headline {
+  font-family: var(--script);
+  font-weight: 400;
+  font-size: clamp(2rem, 5.5vw, 4rem);
+  line-height: 1.15;
+  color: var(--warm);
+  text-shadow: 0 0 40px rgba(252, 234, 187, 0.25);
+}
+
+.copy-sub {
+  margin-top: 1rem;
+  font-family: var(--grotesk);
+  font-size: clamp(0.85rem, 1.6vw, 1.05rem);
+  line-height: 1.65;
+  color: rgba(253, 240, 213, 0.65);
+  max-width: 420px;
+}
+
+.cta-button {
+  display: inline-block;
+  margin-top: 1.6rem;
+  padding: 0.75rem 2rem;
+  font-family: var(--grotesk);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--amber);
+  border: none;
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.25s;
+}
+.cta-button:hover { background: var(--glow); }
+
+/* ── Scroll-progress indicator ───────────────────────────── */
+#progress-track {
+  position: fixed;
+  right: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 30vh;
+  background: rgba(253, 240, 213, 0.08);
+  border-radius: 2px;
+  z-index: 10;
+}
+
+#progress-thumb {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+  transition: top 0.12s ease-out;
+}
+
+.tick {
+  position: absolute;
+  left: -2px;
+  width: 7px;
+  height: 1px;
+  background: rgba(253, 240, 213, 0.25);
+}
+
+/* ── Reduced motion ──────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  #scene { display: none; }
+  #scroll-track { height: auto; }
+  #copy-layer {
+    position: relative;
+    flex-direction: column;
+    gap: 100vh;
+    padding: 10vh 6vw;
+  }
+  .copy-block {
+    position: relative;
+    left: 0;
+    top: 0;
+    transform: none;
+    opacity: 1 !important;
+  }
+  #progress-track { display: none; }
+}
+
+/* ── Mobile ──────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .copy-block {
+    left: 5vw;
+    right: 5vw;
+    max-width: none;
+  }
+  .copy-headline {
+    font-size: clamp(1.6rem, 7vw, 2.6rem);
+  }
+  #progress-track {
+    right: 0.5rem;
+    height: 20vh;
+  }
+}

@@ -1,0 +1,74 @@
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource/cormorant-garamond/400-italic.css";
+@import "@fontsource/inter/300.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-graphite: #06090f;
+  --bg-navy: #0a111f;
+  --fg-ice: #f8fafc;
+  --signal-blue: #38bdf8;
+  --signal-amber: #f59e0b;
+  --signal-red: #ef4444;
+}
+
+html {
+  background-color: var(--bg-graphite);
+  color: var(--fg-ice);
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--bg-graphite);
+  color: var(--fg-ice);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Precision engineering coordinate grid backdrop */
+.tech-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+*:focus-visible {
+  outline: 1.5px solid rgba(56, 189, 248, 0.9);
+  outline-offset: 2px;
+}
+
+@keyframes pulseBeacon {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+}
+
+.beacon-pulse {
+  animation: pulseBeacon 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .beacon-pulse {
+    animation: none !important;
+  }
+}

@@ -47,7 +47,7 @@ When `VEXREACH_API_AUTH_ENABLED=false` (local development default), requests run
 
 ### Health & Metadata
 - `GET /healthz` — Liveness probe (`status`, `version`, `api_version: "v1"`).
-- `GET /readyz` — Readiness probe verifying SQLite parent path & evidence artifact storage directory accessibility.
+- `GET /readyz` — Readiness probe. Returns `200` with `status: "ready"` only when the SQLite store accepts a write transaction, the evidence directory is writable, and (when API auth is enabled) at least one API key is configured; otherwise `503` with `status: "degraded"` and per-check booleans in `checks`. The body never contains paths or credentials. `/healthz` stays dependency-free so a degraded pod is removed from rotation rather than restarted.
 - `GET /api/v1/openapi.json` — OpenAPI v1 schema.
 
 ### Assessments & Asynchronous Jobs

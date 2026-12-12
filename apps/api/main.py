@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +32,7 @@ from apps.api.security import (
     AuditLogger,
     AuthPrincipal,
     RequestGovernanceMiddleware,
+    parse_api_key_map,
     require_role,
 )
 from apps.api.services import (
@@ -61,6 +64,32 @@ from packages.core.storage.evidence_store import EvidenceStore
 from packages.core.storage.vex_history import SQLiteVEXStore
 
 
+def _sqlite_writable(db_path: Path) -> bool:
+    """True if the SQLite store opens and grants a write lock (rolled back immediately)."""
+    try:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(db_path, timeout=2.0)
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("ROLLBACK")
+        finally:
+            conn.close()
+        return True
+    except (OSError, sqlite3.Error):
+        return False
+
+
+def _directory_writable(path: Path) -> bool:
+    """True if the evidence directory exists (or can be created) and accepts a file."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".readyz-", delete=True):
+            pass
+        return True
+    except OSError:
+        return False
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -73,7 +102,8 @@ def create_app(
         version=__version__,
         description=(
             "Backend Vulnerability Intelligence API distinguishing vulnerable dependency "
-            "presence, candidate symbols, static call paths, runtime observations, and OpenVEX policy."
+            "presence, candidate symbols, static call paths, runtime observations, and OpenVEX "
+            "policy."
         ),
         openapi_url="/api/v1/openapi.json",
         docs_url="/api/v1/docs",
@@ -122,23 +152,36 @@ def create_app(
     def healthz() -> HealthResponse:
         return HealthResponse(version=__version__)
 
-    @app.get("/readyz", response_model=ReadinessResponse, tags=["System"])
-    def readyz(request: Request) -> ReadinessResponse:
+    @app.get(
+        "/readyz",
+        response_model=ReadinessResponse,
+        tags=["System"],
+        responses={503: {"model": ReadinessResponse}},
+    )
+    def readyz(request: Request) -> JSONResponse:
+        """Readiness: 200 only when the instance can safely serve API traffic, else 503.
+
+        Liveness (/healthz) stays dependency-free so a degraded pod is taken out of
+        rotation rather than restarted in a loop.
+        """
         cur_settings: Settings = request.app.state.settings
-        db_ok = True
-        try:
-            cur_settings.storage_path.parent.mkdir(parents=True, exist_ok=True)
-            cur_settings.default_output_dir.mkdir(parents=True, exist_ok=True)
-            out_ok = cur_settings.default_output_dir.is_dir()
-        except OSError:
-            db_ok = False
-            out_ok = False
-        ready = db_ok and out_ok
-        return ReadinessResponse(
+        storage_ok = _sqlite_writable(cur_settings.storage_path)
+        out_ok = _directory_writable(cur_settings.default_output_dir)
+        auth_ok = (not cur_settings.api_auth_enabled) or bool(parse_api_key_map(cur_settings))
+        ready = storage_ok and out_ok and auth_ok
+        body = ReadinessResponse(
             status="ready" if ready else "degraded",
-            storage_writable=db_ok,
+            storage_writable=storage_ok,
             output_dir_accessible=out_ok,
-            checks={"sqlite_storage": db_ok, "evidence_dir": out_ok},
+            checks={
+                "sqlite_storage": storage_ok,
+                "evidence_dir": out_ok,
+                "auth_configured": auth_ok,
+            },
+        )
+        return JSONResponse(
+            status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=body.model_dump(mode="json"),
         )
 
     @app.post(
@@ -578,7 +621,10 @@ def create_app(
             accepted=True,
             event_type=payload.event_type,
             reassessment_plan=plan,
-            note="CI event processed via ContinuousEvidenceTracker without duplicating analysis engines.",
+            note=(
+                "CI event processed via ContinuousEvidenceTracker without duplicating analysis "
+                "engines."
+            ),
         )
 
     @app.get(

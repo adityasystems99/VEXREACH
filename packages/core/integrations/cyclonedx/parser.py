@@ -2,7 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -116,8 +116,8 @@ def _parse_iso_timestamp(raw_ts: str | None) -> datetime | None:
     try:
         dt = datetime.fromisoformat(normalized)
         if dt.tzinfo is None:
-            return dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
     except ValueError:
         return None
 
@@ -219,7 +219,8 @@ class CycloneDXParser:
         comp_type_by_ref[root_ref] = bom.metadata.component.component_type
 
         # Trivy filesystem SBOMs model:
-        # root repository -> application manifest(s) (type="application") -> direct packages -> transitive packages
+        # root repository -> application manifest(s) (type="application") -> direct packages ->
+        # transitive packages
         direct_roots: deque[str] = deque()
         visited_roots: set[str] = {root_ref}
         scopes: dict[str, DependencyScope] = {}
@@ -269,9 +270,7 @@ class CycloneDXParser:
 
         missing_version_count = sum(1 for c in package_components if not c.version)
         if missing_version_count > 0:
-            warnings.append(
-                f"{missing_version_count} SBOM component(s) lack version metadata."
-            )
+            warnings.append(f"{missing_version_count} SBOM component(s) lack version metadata.")
             incomplete = True
 
         missing_purl_count = sum(1 for c in package_components if not c.purl)
@@ -283,12 +282,9 @@ class CycloneDXParser:
 
         if package_components and not bom.dependencies:
             warnings.append(
-                "CycloneDX SBOM omits dependency graph edges; direct vs. transitive scope is unknown."
+                "CycloneDX SBOM omits dependency graph edges; direct vs. transitive scope is "
+                "unknown."
             )
             incomplete = True
 
-        return (
-            SBOMCompletenessStatus.INCOMPLETE
-            if incomplete
-            else SBOMCompletenessStatus.COMPLETE
-        )
+        return SBOMCompletenessStatus.INCOMPLETE if incomplete else SBOMCompletenessStatus.COMPLETE

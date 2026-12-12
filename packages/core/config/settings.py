@@ -59,11 +59,26 @@ class Settings(BaseSettings):
         ge=10,
         description="Maximum call graph edges allowed before recording truncation",
     )
+    max_path_search_steps: int = Field(
+        default=200_000,
+        ge=100,
+        description=(
+            "Maximum DFS node expansions per (candidate symbol, target) path enumeration. "
+            "Exhaustion marks results truncated; it never yields a negative reachability result."
+        ),
+    )
+    path_search_timeout_seconds: float = Field(
+        default=10.0,
+        gt=0,
+        description="Wall-clock budget per candidate path enumeration",
+    )
 
     # Go Static Reachability Engine
     go_path: str = Field(
         default="go",
-        description="Executable name or absolute path to Go CLI binary for Go AST/type reachability",
+        description=(
+            "Executable name or absolute path to Go CLI binary for Go AST/type reachability"
+        ),
     )
     go_analyzer_binary_path: str | None = Field(
         default=None,
@@ -210,7 +225,13 @@ class Settings(BaseSettings):
         description="Maximum upstream patch diff size permitted (2MB)",
     )
     patch_allowed_hosts: list[str] = Field(
-        default_factory=lambda: ["github.com", "api.github.com", "raw.githubusercontent.com"],
+        default_factory=lambda: [
+            "github.com",
+            "api.github.com",
+            "raw.githubusercontent.com",
+            # github.com/<o>/<r>/commit/<sha>.diff redirects here (GitHub-owned).
+            "patch-diff.githubusercontent.com",
+        ],
         description="Allowlisted HTTPS hosts permitted for automated upstream patch retrieval",
     )
 

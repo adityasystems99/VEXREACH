@@ -15,7 +15,8 @@ services:
       VEXREACH_DEFAULT_OUTPUT_DIR: /var/lib/vexreach/assessments
       VEXREACH_LOG_LEVEL: INFO
     ports:
-      - "8000:8000"
+      # Loopback only: API auth is off unless VEXREACH_API_AUTH_ENABLED/VEXREACH_API_KEYS are set.
+      - "127.0.0.1:8000:8000"
     volumes:
       - vexreach_data:/var/lib/vexreach
       # Mount target repositories read-only when running API-triggered local scans:
@@ -23,6 +24,31 @@ services:
     read_only: true
     tmpfs:
       - /tmp:noexec,nosuid,size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  # Web UI (profile "web"): `docker compose --profile web up --build`.
+  # The browser only talks to the web server; its same-origin proxy reaches the API on
+  # the compose network. VEXREACH_WEB_API_TOKEN (a viewer-role key, from your shell or
+  # deploy/docker/.env) is read server-side only and never reaches the browser bundle.
+  vexreach-web:
+    build:
+      context: ../../vexreach-web
+    profiles: ["web"]
+    depends_on:
+      - vexreach-api
+    environment:
+      VEXREACH_API_BASE_URL: http://vexreach-api:8000
+      VEXREACH_API_TOKEN: ${VEXREACH_WEB_API_TOKEN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /app/.next/cache:uid=10001,gid=10001,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:

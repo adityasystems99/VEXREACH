@@ -18,6 +18,16 @@ VEXReach strictly obeys the following deterministic rules:
 
 Runtime non-observation alone never triggers `not_affected`.
 
+### Candidate symbol manifest completeness (added 2026-12-11)
+
+Each manifest entry may declare `"coverage": "complete" | "partial" | "unknown"` (default `"unknown"`). Only an explicit, human-curated `"complete"` with trusted, verified/high-confidence candidates can support `not_affected`; otherwise the result is `under_investigation` with the reason in `uncertainty_notes`. Example:
+
+```json
+{"vulnerability_id": "CVE-2020-14343", "coverage": "complete",
+ "package": {"ecosystem": "pypi", "name": "PyYAML", "import_names": ["yaml"]},
+ "symbols": [{"module": "yaml", "qualified_name": "yaml.load", "source": "curated_advisory_analysis", "confidence": "verified"}]}
+```
+
 ## CLI Usage
 
 ```bash

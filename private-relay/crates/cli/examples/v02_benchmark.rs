@@ -260,6 +260,7 @@ impl BenchCluster {
         let mut xcfg =
             RelayConfig::with_generated_keypair("bench-exit", RelayRole::Exit, "127.0.0.1:0", &xkp);
         xcfg.allow_loopback_for_test = true;
+        xcfg.allowed_targets = vec![dest_addr.clone()];
         xcfg.max_concurrent_connections = 512;
         xcfg.max_concurrent_circuits = 2048;
         let exit = RelayServer::start(xcfg).await.unwrap();

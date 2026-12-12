@@ -1,3 +1,12 @@
+{{- if or (not .Values.image.tag) (eq (toString .Values.image.tag) "latest") }}
+{{- fail "image.tag must be an immutable tag of an image you pushed (\"latest\" is not allowed)" }}
+{{- end }}
+{{- if and (eq (toString .Values.config.apiAuthEnabled) "true") (not .Values.auth.existingSecret) }}
+{{- fail "config.apiAuthEnabled is true but auth.existingSecret is empty: every API call would return 401" }}
+{{- end }}
+{{- if gt (int .Values.replicaCount) 1 }}
+{{- fail "replicaCount must be 1: the SQLite store and rate limiting are per pod" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,6 +16,9 @@ metadata:
     app.kubernetes.io/name: vexreach-api
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    # Never run two pods against one SQLite file / ReadWriteOnce volume.
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: vexreach-api
@@ -21,6 +33,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -55,6 +68,13 @@ spec:
               value: {{ .Values.config.kubernetesEnabled | quote }}
             - name: VEXREACH_KUBERNETES_NAMESPACE
               value: {{ .Release.Namespace | quote }}
+            {{- if .Values.auth.existingSecret }}
+            - name: VEXREACH_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.existingSecret | quote }}
+                  key: {{ .Values.auth.secretKey | quote }}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -69,7 +89,12 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-vexreach-data
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi

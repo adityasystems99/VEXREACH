@@ -74,5 +74,7 @@ class ContinuousEvidenceTracker:
             affected_packages=sorted(set(affected_pkgs)),
             affected_vulnerabilities=sorted(set(affected_vulns)),
             engines_to_rerun=dedup_engines,
-            explanation=" ".join(reasons) if reasons else "No source, SBOM, or advisory drift detected.",
+            explanation=" ".join(reasons)
+            if reasons
+            else "No source, SBOM, or advisory drift detected.",
         )

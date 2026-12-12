@@ -266,7 +266,7 @@ Launches all relay binaries as Windows OS processes.
 cargo test --offline --workspace
 ```
 
-Expected: **72 tests pass** (as of v1.0 RC commit `0021931`).
+Expected (verified 2026-12-11, 7 crates incl. `intelligence`): **89 passed, 0 failed, 0 ignored** with `cargo test --workspace --locked`. Historical: 72 tests at v1.0 RC commit `0021931` (6 crates).
 
 ### Format Check
 
@@ -340,8 +340,9 @@ kubectl apply -f k8s/network-policy.yaml
 # Port-forward Prometheus
 kubectl -n private-relay port-forward svc/prometheus 9090:9090
 
-# Port-forward Grafana
-kubectl -n private-relay port-forward svc/grafana 3000:3000
+# Provision Grafana admin credentials (random, never committed), then port-forward
+pwsh scripts/new-grafana-admin-secret.ps1 -ShowPassword
+kubectl -n private-relay port-forward svc/grafana 13000:3000   # http://127.0.0.1:13000
 ```
 
 **Kubernetes verification results (v0.3):**
@@ -355,8 +356,8 @@ kubectl -n private-relay port-forward svc/grafana 3000:3000
 
 | Signal | Endpoint | Key Metrics |
 |--------|----------|-------------|
-| Prometheus | `:9091/metrics` | `relay_requests_total`, `relay_active_circuits`, `relay_rekey_total`, `relay_errors_total`, `relay_latency_p50/p95/p99` |
-| Grafana | `:3000` (default) | 10-panel dashboard — request rate, latency percentiles, rekey rate, error rate, circuit count, memory |
+| Prometheus | `:9091/metrics` per relay | `private_relay_requests_total`, `private_relay_requests_{success,failed}_total`, `private_relay_active_circuits`, `private_relay_link_rekeys_total`, `private_relay_ssrf_denials_total`, `private_relay_destination_denials_total{reason}`, `private_relay_request_duration_seconds` (histogram), `private_relay_process_uptime_seconds` |
+| Grafana | `kubectl port-forward svc/grafana 13000:3000` → `http://127.0.0.1:13000` | 10-panel dashboard — health, active circuits, SSRF denials, process uptime, request/error/timeout rates, traffic, links & circuits, exit latency p50/p95. Credentials: `scripts/new-grafana-admin-secret.ps1` |
 | Logs | stdout (JSON) | `info`/`warn`/`error` levels; all IP/URL/key fields replaced with `[REDACTED]` |
 
 **Privacy guarantee:** No client IP addresses, destination URLs, circuit identifiers, or key material appear in metrics or logs.

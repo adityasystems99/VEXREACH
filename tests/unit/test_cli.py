@@ -1,10 +1,11 @@
 """Unit tests for Typer CLI commands."""
 
 import pytest
-from typer.testing import CliRunner
-from apps.cli.main import app
 
-runner = CliRunner()
+from apps.cli.main import app
+from tests.cli_runner import PlainCliRunner
+
+runner = PlainCliRunner()
 
 
 @pytest.mark.unit

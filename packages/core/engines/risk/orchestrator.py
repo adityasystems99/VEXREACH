@@ -141,7 +141,9 @@ class RiskIntelligenceOrchestrator:
         if epss_rec is not None:
             threat_sources.append("FIRST_EPSS")
         else:
-            threat_warnings.append("EPSS score unavailable offline/for identifier; no synthetic probability assumed.")
+            threat_warnings.append(
+                "EPSS score unavailable offline/for identifier; no synthetic probability assumed."
+            )
         if snap.kev_loaded:
             threat_sources.append("CISA_KEV")
         else:
@@ -163,9 +165,7 @@ class RiskIntelligenceOrchestrator:
         cvss_scores = [m.base_score for m in vuln.cvss if m.base_score is not None]
         best_cvss = max(cvss_scores) if cvss_scores else None
         effective_cvss = (
-            best_cvss
-            if best_cvss is not None
-            else _SEVERITY_FALLBACK_CVSS.get(vuln.severity, 5.0)
+            best_cvss if best_cvss is not None else _SEVERITY_FALLBACK_CVSS.get(vuln.severity, 5.0)
         )
         base_pts = round((effective_cvss / 10.0) * 35.0, 2)
         breakdown.append(
@@ -175,9 +175,14 @@ class RiskIntelligenceOrchestrator:
                 rationale=(
                     f"CVSS score {best_cvss:.1f}/10 weighted to 35 pts."
                     if best_cvss is not None
-                    else f"Missing CVSS vector; severity fallback '{vuln.severity.value}' ({effective_cvss:.1f}/10)."
+                    else (
+                        f"Missing CVSS vector; severity fallback '{vuln.severity.value}' "
+                        f"({effective_cvss:.1f}/10)."
+                    )
                 ),
-                evidence_basis="discovery.cvss" if best_cvss is not None else "discovery.severity_fallback",
+                evidence_basis="discovery.cvss"
+                if best_cvss is not None
+                else "discovery.severity_fallback",
             )
         )
 
@@ -197,7 +202,10 @@ class RiskIntelligenceOrchestrator:
                 ScoreFactorContribution(
                     factor_name="epss_signal",
                     points=epss_pts,
-                    rationale=f"EPSS score {threat_signals.epss_score:.4f} weighted cleanly to max 12 pts.",
+                    rationale=(
+                        f"EPSS score {threat_signals.epss_score:.4f} weighted cleanly to max 12 "
+                        f"pts."
+                    ),
                     evidence_basis="FIRST_EPSS",
                 )
             )
@@ -210,8 +218,7 @@ class RiskIntelligenceOrchestrator:
             for r in reach_list
         )
         all_no_path = bool(reach_list) and all(
-            r.state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET
-            for r in reach_list
+            r.state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET for r in reach_list
         )
         all_dep_verified = bool(reach_list) and all(
             r.dependency_symbol_status
@@ -227,7 +234,10 @@ class RiskIntelligenceOrchestrator:
         scan_incomplete = (
             discovery_result.scan_metadata.scan_status != ScanStatus.COMPLETED
             or discovery_result.sbom.completeness_status != SBOMCompletenessStatus.COMPLETE
-            or (intel is not None and intel.overall_correlation == CorrelationOutcome.CONFLICTING_EVIDENCE)
+            or (
+                intel is not None
+                and intel.overall_correlation == CorrelationOutcome.CONFLICTING_EVIDENCE
+            )
         )
 
         static_path_flag: bool | None
@@ -256,7 +266,10 @@ class RiskIntelligenceOrchestrator:
                 ScoreFactorContribution(
                     factor_name="static_reachability_path",
                     points=14.0,
-                    rationale="Static call graph found at least one path from entry point to candidate vulnerable symbol.",
+                    rationale=(
+                        "Static call graph found at least one path from entry point to candidate "
+                        "vulnerable symbol."
+                    ),
                     evidence_basis="reachability.state=reachable",
                 )
             )
@@ -265,7 +278,10 @@ class RiskIntelligenceOrchestrator:
                 ScoreFactorContribution(
                     factor_name="verified_static_no_path_reduction",
                     points=-20.0,
-                    rationale="Complete static AST call graph + verified dependency AST showed zero path with zero unresolved calls.",
+                    rationale=(
+                        "Complete static AST call graph + verified dependency AST showed zero path "
+                        "with zero unresolved calls."
+                    ),
                     evidence_basis="reachability.no_path_within_supported_subset+verified_dep_ast",
                 )
             )
@@ -274,7 +290,10 @@ class RiskIntelligenceOrchestrator:
                 ScoreFactorContribution(
                     factor_name="uncertainty_retention",
                     points=5.0,
-                    rationale="Dynamic constructs, analysis truncation, conflicts, or incomplete SBOM keep elevated conservative priority.",
+                    rationale=(
+                        "Dynamic constructs, analysis truncation, conflicts, or incomplete SBOM "
+                        "keep elevated conservative priority."
+                    ),
                     evidence_basis="analysis_uncertainty",
                 )
             )
@@ -285,7 +304,9 @@ class RiskIntelligenceOrchestrator:
                 a for a in ap_list if a.exposure_surface == ExposureSurface.NETWORK_HTTP_PUBLIC
             ]
             auth_net = [
-                a for a in ap_list if a.exposure_surface == ExposureSurface.NETWORK_HTTP_AUTHENTICATED
+                a
+                for a in ap_list
+                if a.exposure_surface == ExposureSurface.NETWORK_HTTP_AUTHENTICATED
             ]
             tainted = [
                 a for a in ap_list if a.data_flow_status == TaintFlowStatus.TAINTED_FLOW_OBSERVED
@@ -298,7 +319,10 @@ class RiskIntelligenceOrchestrator:
                     ScoreFactorContribution(
                         factor_name="unauthenticated_network_exposure",
                         points=10.0,
-                        rationale="Reachable via HTTP endpoint without statically detected handler auth barrier.",
+                        rationale=(
+                            "Reachable via HTTP endpoint without statically detected handler auth "
+                            "barrier."
+                        ),
                         evidence_basis="attack_path.exposure_surface",
                     )
                 )
@@ -307,7 +331,10 @@ class RiskIntelligenceOrchestrator:
                     ScoreFactorContribution(
                         factor_name="authenticated_network_exposure",
                         points=4.0,
-                        rationale="Reachable via authenticated HTTP endpoint (auth dependency/decorator detected).",
+                        rationale=(
+                            "Reachable via authenticated HTTP endpoint (auth dependency/decorator "
+                            "detected)."
+                        ),
                         evidence_basis="attack_path.auth_barriers",
                     )
                 )
@@ -325,7 +352,10 @@ class RiskIntelligenceOrchestrator:
                     ScoreFactorContribution(
                         factor_name="static_taint_propagation",
                         points=5.0,
-                        rationale="Caller-controlled variable/parameter flow observed reaching sink arguments.",
+                        rationale=(
+                            "Caller-controlled variable/parameter flow observed reaching sink "
+                            "arguments."
+                        ),
                         evidence_basis="attack_path.data_flow_status=tainted_flow_observed",
                     )
                 )
@@ -334,7 +364,10 @@ class RiskIntelligenceOrchestrator:
                     ScoreFactorContribution(
                         factor_name="sink_validation_barrier",
                         points=-4.0,
-                        rationale="SafeLoader or validation barrier observed near sink; verify completeness.",
+                        rationale=(
+                            "SafeLoader or validation barrier observed near sink; verify "
+                            "completeness."
+                        ),
                         evidence_basis="attack_path.data_flow_status=sanitized_or_validated",
                     )
                 )
@@ -386,14 +419,22 @@ class RiskIntelligenceOrchestrator:
         evidence_insufficient = not candidate_identified or not reach_list or not all_dep_verified
         if evidence_insufficient:
             assumptions.append(
-                "One or more verification layers (candidate symbol manifest, static reachability, or dependency AST verification) remain incomplete."
+                "One or more verification layers (candidate symbol manifest, static reachability, "
+                "or dependency AST verification) remain incomplete."
             )
         if not ctx.internet_facing and not ap_list:
-            assumptions.append("No internet exposure declared or network HTTP attack path observed.")
+            assumptions.append(
+                "No internet exposure declared or network HTTP attack path observed."
+            )
 
         ev_quality = (
             "high"
-            if (not scan_incomplete and not reach_incomplete and all_dep_verified and candidate_identified)
+            if (
+                not scan_incomplete
+                and not reach_incomplete
+                and all_dep_verified
+                and candidate_identified
+            )
             else ("medium" if (reach_list and not scan_incomplete) else "low")
         )
 
@@ -418,9 +459,7 @@ class RiskIntelligenceOrchestrator:
         )
 
 
-def _pick_cve_id(
-    vuln: VulnerabilityRecord, intel: VulnerabilityIntelligence | None
-) -> str:
+def _pick_cve_id(vuln: VulnerabilityRecord, intel: VulnerabilityIntelligence | None) -> str:
     if vuln.vulnerability_id.upper().startswith("CVE-"):
         return vuln.vulnerability_id.upper()
     if intel is not None:

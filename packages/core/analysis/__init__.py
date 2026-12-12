@@ -35,7 +35,9 @@ def run_hybrid_reachability_repository(
     cfg = settings or get_settings()
     lang = language.strip().lower()
     if lang not in {"auto", "python", "go"}:
-        raise ValueError(f"Unsupported reachability language '{language}'; expected 'auto', 'python', or 'go'.")
+        raise ValueError(
+            f"Unsupported reachability language '{language}'; expected 'auto', 'python', or 'go'."
+        )
 
     has_py = repository_contains_python(target_path) if lang == "auto" else (lang == "python")
     has_go = repository_contains_go(target_path) if lang == "auto" else (lang == "go")
