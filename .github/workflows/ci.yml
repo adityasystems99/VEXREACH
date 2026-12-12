@@ -55,10 +55,16 @@ jobs:
             fi
             tail -n 3 step.log
           }
-          step python -m pip install --upgrade pip
-          step python -m pip install --require-hashes -r requirements/dev.lock
-          step python -m pip install --no-deps -e .
-          step python -m pip check
+          # Isolated venv: hosted runners preinstall tools (e.g. pipx on Windows) into the
+          # toolcache interpreter, and `pip check` must judge only the project environment.
+          python -m venv "$RUNNER_TEMP/venv"
+          if [ -d "$RUNNER_TEMP/venv/Scripts" ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
+          echo "$bin" >> "$GITHUB_PATH"
+          py="$bin/python"
+          step "$py" -m pip install --upgrade pip
+          step "$py" -m pip install --require-hashes -r requirements/dev.lock
+          step "$py" -m pip install --no-deps -e .
+          step "$py" -m pip check
 
       - name: Run Ruff Lint
         run: |
