@@ -4,9 +4,9 @@
   "private": true,
   "description": "Private Relay Protocol — Cinematic Six-Scene Scroll Launch Experience",
   "scripts": {
-    "dev": "next dev --port 3000",
+    "dev": "next dev --port 3001",
     "build": "next build",
-    "start": "next start --port 3000",
+    "start": "next start --port 3001",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
   },

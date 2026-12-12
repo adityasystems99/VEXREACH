@@ -23,7 +23,21 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3001` (port 3001 so it can run beside `vexreach-web` on 3000).
+
+### Live relay health from the local cluster
+
+`/protocol` reads live relay status from this app's server routes `/api/protocol/health` and
+`/api/protocol/stats`, which query the cluster's Prometheus server-side (relay targets up, active
+circuits, p50 request time over 15 minutes). Relay metrics carry no client IPs, destinations or payloads.
+
+```powershell
+kubectl config use-context kind-private-relay
+kubectl -n private-relay port-forward svc/prometheus 9090:9090
+# relay-web/.env.local
+RELAY_PROMETHEUS_URL=http://127.0.0.1:9090
+```
+Without `RELAY_PROMETHEUS_URL` the routes answer 503 and the page shows its labelled placeholder values.
 
 ### Production Build & Type Verification
 
