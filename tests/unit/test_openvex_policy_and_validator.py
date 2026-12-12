@@ -49,7 +49,9 @@ def _base_discovery(
     sbom_status: SBOMCompletenessStatus = SBOMCompletenessStatus.COMPLETE,
     intel_conflict: bool = False,
     reach_state: ReachabilityState = ReachabilityState.REACHABLE,
-    dep_status: DependencySymbolResolutionStatus = DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE,
+    dep_status: DependencySymbolResolutionStatus = (
+        DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+    ),
     unresolved: bool = False,
     files_failed: int = 0,
     truncated: bool = False,
@@ -76,9 +78,7 @@ def _base_discovery(
     intel = VulnerabilityIntelligenceReport(
         assessment_id="test-a1",
         intelligence_status=(
-            IntelligenceStatus.PARTIALLY_ENRICHED
-            if intel_conflict
-            else IntelligenceStatus.ENRICHED
+            IntelligenceStatus.PARTIALLY_ENRICHED if intel_conflict else IntelligenceStatus.ENRICHED
         ),
         conflicting_records=1 if intel_conflict else 0,
         vulnerabilities=[
@@ -128,23 +128,33 @@ def _base_discovery(
         files_parsed=1 if files_failed == 0 else 0,
         files_failed=files_failed,
         truncated=truncated,
-        entry_points=[EntryPoint(qualified_name="app.main", module="app", source="python_main_block")],
+        entry_points=[
+            EntryPoint(qualified_name="app.main", module="app", source="python_main_block")
+        ],
         results=[
             ReachabilityResult(
                 vulnerability_id=vuln_id,
                 package_id=pkg.package_id,
                 package_name="PyYAML",
                 ecosystem="pypi",
-                candidate_symbol=cand if reach_state != ReachabilityState.MISSING_CANDIDATE_SYMBOLS else None,
+                candidate_symbol=cand
+                if reach_state != ReachabilityState.MISSING_CANDIDATE_SYMBOLS
+                else None,
                 dependency_symbol_status=dep_status,
                 entry_point="app.main" if reach_state == ReachabilityState.REACHABLE else None,
                 reachable=(
                     True
                     if reach_state == ReachabilityState.REACHABLE
-                    else (False if reach_state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET else None)
+                    else (
+                        False
+                        if reach_state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET
+                        else None
+                    )
                 ),
                 state=reach_state,
-                path=["app.main", "yaml.load"] if reach_state == ReachabilityState.REACHABLE else [],
+                path=["app.main", "yaml.load"]
+                if reach_state == ReachabilityState.REACHABLE
+                else [],
                 path_length=1 if reach_state == ReachabilityState.REACHABLE else None,
                 unresolved_calls=u_calls,
                 candidate_manifest_coverage=coverage,
@@ -214,8 +224,7 @@ def test_deterministic_policy_fails_closed_against_gaps_and_conflicts() -> None:
     )
     assert res_clean.decisions[0].decided_status == VEXStatus.NOT_AFFECTED
     assert (
-        res_clean.decisions[0].justification
-        == VEXJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH
+        res_clean.decisions[0].justification == VEXJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH
     )
 
     # 3. NO_PATH WITHOUT dependency AST verification -> MUST be UNDER_INVESTIGATION
@@ -251,7 +260,9 @@ def test_deterministic_policy_fails_closed_against_gaps_and_conflicts() -> None:
         ReachabilityState.ANALYSIS_INCOMPLETE,
         ReachabilityState.MISSING_CANDIDATE_SYMBOLS,
     ):
-        res_u = evaluate_vex_policy(_base_discovery(reach_state=state, unresolved=(state == ReachabilityState.UNRESOLVED)))
+        res_u = evaluate_vex_policy(
+            _base_discovery(reach_state=state, unresolved=(state == ReachabilityState.UNRESOLVED))
+        )
         assert res_u.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
 
     # 7. Runtime non-observation alone never triggers NOT_AFFECTED (empty runtime_observations={})
@@ -310,9 +321,7 @@ def test_truncated_and_failed_analysis_block_not_affected() -> None:
 
 @pytest.mark.unit
 def test_incomplete_scan_blocks_not_affected() -> None:
-    res = evaluate_vex_policy(
-        _base_discovery(reach_state=_NO_PATH, scan_status=ScanStatus.PARTIAL)
-    )
+    res = evaluate_vex_policy(_base_discovery(reach_state=_NO_PATH, scan_status=ScanStatus.PARTIAL))
     assert res.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
 
 
@@ -353,24 +362,31 @@ def _runtime(res, observations, coverage=None):
 def _obs(symbol="yaml.load", **kw):
     from packages.core.models.extensions import RuntimeObservationRecord
 
-    return RuntimeObservationRecord(qualified_symbol=symbol, instrumentation_source="test-tracer", **kw)
+    return RuntimeObservationRecord(
+        qualified_symbol=symbol, instrumentation_source="test-tracer", **kw
+    )
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("coverage", [None, 0.0, 42.0, 100.0])
 def test_runtime_non_observation_never_unlocks_not_affected(coverage) -> None:
     """Static evidence is incomplete (partial manifest); no runtime coverage level may fix that."""
-    res, report, rt_map = _runtime(_base_discovery(reach_state=_NO_PATH, coverage="partial"), [], coverage)
+    res, report, rt_map = _runtime(
+        _base_discovery(reach_state=_NO_PATH, coverage="partial"), [], coverage
+    )
     out = evaluate_vex_policy(res, runtime_observations=rt_map)
     assert out.decisions[0].decided_status == VEXStatus.UNDER_INVESTIGATION
     assert report.matched_vulnerability_ids == []
-    assert report.coverage_status == {None: "unknown", 100.0: "reported_complete"}.get(coverage, "partial")
+    assert report.coverage_status == {None: "unknown", 100.0: "reported_complete"}.get(
+        coverage, "partial"
+    )
 
 
 @pytest.mark.unit
 def test_runtime_observation_with_matching_identity_overrides_static_no_path() -> None:
     res, report, rt_map = _runtime(
-        _base_discovery(reach_state=_NO_PATH), [_obs(package_name="pyyaml", package_version="5.4.1")]
+        _base_discovery(reach_state=_NO_PATH),
+        [_obs(package_name="pyyaml", package_version="5.4.1")],
     )
     out = evaluate_vex_policy(res, runtime_observations=rt_map)
     assert out.decisions[0].decided_status == VEXStatus.AFFECTED
@@ -393,12 +409,17 @@ def test_runtime_observation_identity_mismatch_is_rejected_not_used(kw, reason) 
     assert rt_map == {}
     assert report.rejected_observations[o.observation_id].startswith(reason)
     # The rejected trace neither confirms the finding nor changes the static verdict.
-    assert evaluate_vex_policy(res, runtime_observations=rt_map).decisions[0].decided_status == expected
+    assert (
+        evaluate_vex_policy(res, runtime_observations=rt_map).decisions[0].decided_status
+        == expected
+    )
 
 
 @pytest.mark.unit
 def test_runtime_identityless_match_is_flagged_and_collection_is_bounded() -> None:
-    res, report, rt_map = _runtime(_base_discovery(reach_state=_NO_PATH), [_obs() for _ in range(5)], 100.0)
+    res, report, rt_map = _runtime(
+        _base_discovery(reach_state=_NO_PATH), [_obs() for _ in range(5)], 100.0
+    )
     assert rt_map == {"CVE-2020-14343": ["yaml.load"]}
     assert report.identity_unverified_vulnerability_ids == ["CVE-2020-14343"]
     assert report.observations_received == 5 and len(report.observations) == 3

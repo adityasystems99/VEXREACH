@@ -1,6 +1,6 @@
 """Unit tests for conservative VulnerabilityCorrelator outcomes and conflict preservation."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -33,7 +33,7 @@ def _finding(vuln_id: str, pkg_id: str, fixed_ver: str | None = None) -> Vulnera
         installed_version="2.28.1",
         fixed_version=fixed_ver,
         severity=SeverityLevel.MEDIUM,
-        detection_timestamp=datetime.now(timezone.utc),
+        detection_timestamp=datetime.now(UTC),
     )
 
 
@@ -68,9 +68,9 @@ def _advisory(
         advisory_id=adv_id,
         aliases=aliases or [],
         is_withdrawn=withdrawn,
-        withdrawn_at=datetime.now(timezone.utc) if withdrawn else None,
+        withdrawn_at=datetime.now(UTC) if withdrawn else None,
         affected_ranges=ranges,
-        retrieved_at=datetime.now(timezone.utc),
+        retrieved_at=datetime.now(UTC),
     )
 
 
@@ -103,11 +103,14 @@ def test_correlate_exact_and_alias_matches() -> None:
 
 @pytest.mark.unit
 def test_correlate_preserves_conflicts_and_never_merges_unrelated_ids() -> None:
-    """Withdrawn advisories, range disagreements, and package mismatches produce CONFLICTING_EVIDENCE."""
+    """Withdrawn advisories, range disagreements, and package mismatches produce
+    CONFLICTING_EVIDENCE.
+    """
     pkg = _pkg("PyYAML", "5.4.1")
     finding = _finding("CVE-2020-14343", pkg.package_id)
 
-    # Disagreement: Trivy flagged 5.4.1, OSV says fixed in 5.4 -> NOT_AFFECTED -> CONFLICTING_EVIDENCE
+    # Disagreement: Trivy flagged 5.4.1, OSV says fixed in 5.4 -> NOT_AFFECTED ->
+    # CONFLICTING_EVIDENCE
     adv_fixed_earlier = _advisory(
         "PYSEC-2021-142",
         aliases=["CVE-2020-14343"],

@@ -7,17 +7,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from packages.core.models.attack_path import AttackPathReport
 from packages.core.models.discovery import PackageRecord
 from packages.core.models.extensions import (
     ContinuousReassessmentPlan,
     PackageUpgradeProposal,
-    RuntimeEvidenceReport,
-    WhatIfSimulationReport,
 )
-from packages.core.models.openvex import OpenVEXPolicyReport
-from packages.core.models.reachability import StaticReachabilityReport
-from packages.core.models.risk import RiskIntelligenceReport, WorkloadContext
+from packages.core.models.risk import WorkloadContext
 
 
 class APISchemaBase(BaseModel):

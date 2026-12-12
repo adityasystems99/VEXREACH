@@ -1,6 +1,6 @@
 """Discovery Engine orchestrator coordinating validation, scanning, parsing, and persistence."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,8 +12,8 @@ from packages.core.engines.discovery.target_validator import (
 )
 from packages.core.integrations.cyclonedx.parser import (
     CycloneDXParseError,
-    CycloneDXParseResult,
     CycloneDXParser,
+    CycloneDXParseResult,
 )
 from packages.core.integrations.trivy.client import TrivyClient, TrivyError
 from packages.core.integrations.trivy.parser import TrivyParseError, TrivyReport, TrivyReportParser
@@ -64,7 +64,7 @@ class DiscoveryOrchestrator:
     ) -> tuple[DiscoveryResult, AssessmentArtifacts | None]:
         """Execute full filesystem discovery and return (DiscoveryResult, persisted artifacts)."""
         assessment_id = str(uuid4())
-        scan_started_at = datetime.now(timezone.utc)
+        scan_started_at = datetime.now(UTC)
         effective_timeout = timeout if timeout is not None else self.settings.trivy_timeout_seconds
 
         errors: list[str] = []
@@ -89,7 +89,9 @@ class DiscoveryOrchestrator:
                 errors=errors,
                 warnings=warnings,
             )
-            artifacts = self._try_persist_failure(assessment_id, output_dir, failed_result, warnings)
+            artifacts = self._try_persist_failure(
+                assessment_id, output_dir, failed_result, warnings
+            )
             return failed_result, artifacts
 
         # Prepare evidence output directory
@@ -154,7 +156,7 @@ class DiscoveryOrchestrator:
             logger.error("Vulnerability scan stage failed", extra={"error": str(err)})
 
         # Step 5: Normalize available data and determine truthful scan_status
-        detection_ts = datetime.now(timezone.utc)
+        detection_ts = datetime.now(UTC)
         packages, vulnerabilities, sbom_pkg_ids, norm_warnings = self.normalizer.normalize(
             cyclonedx_result=cdx_result,
             trivy_report=trivy_report,
@@ -193,7 +195,7 @@ class DiscoveryOrchestrator:
             ),
         )
 
-        scan_completed_at = datetime.now(timezone.utc)
+        scan_completed_at = datetime.now(UTC)
         dedup_warnings = list(dict.fromkeys(warnings))
         dedup_errors = list(dict.fromkeys(errors))
 
@@ -236,7 +238,7 @@ class DiscoveryOrchestrator:
                 scanner_name="trivy",
                 scanner_version=scanner_version,
                 scan_started_at=scan_started_at,
-                scan_completed_at=datetime.now(timezone.utc),
+                scan_completed_at=datetime.now(UTC),
                 scan_status=ScanStatus.FAILED,
                 errors=list(errors),
                 warnings=list(warnings),

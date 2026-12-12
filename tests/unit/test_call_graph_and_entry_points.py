@@ -12,7 +12,6 @@ from packages.core.analysis.python.entry_points import EntryPointDetector
 from packages.core.analysis.python.imports import extract_import_table
 from packages.core.analysis.python.parser import parse_python_module
 from packages.core.analysis.python.resolver import (
-    PythonCallResolver,
     RepositoryModuleIndex,
     ResolutionOutcome,
     ResolvedCallRecord,
@@ -24,9 +23,7 @@ from packages.core.models.reachability import CodeLocation, EntryPointConfig, En
 
 @pytest.mark.unit
 def test_call_graph_deduplicates_edges_and_enforces_limits() -> None:
-    builder = PythonCallGraphBuilder(
-        settings=Settings(max_graph_nodes=10, max_graph_edges=10)
-    )
+    builder = PythonCallGraphBuilder(settings=Settings(max_graph_nodes=10, max_graph_edges=10))
     index = RepositoryModuleIndex()
     outcome = ResolutionOutcome()
     loc1 = CodeLocation(file="a.py", line=5, column=4)
@@ -36,11 +33,31 @@ def test_call_graph_deduplicates_edges_and_enforces_limits() -> None:
     cg = PythonCallGraph(max_nodes=3, max_edges=2)
     from packages.core.models.reachability import CallGraphNode
 
-    assert cg.add_node(CallGraphNode(node_id="a", module="m", qualified_name="a", node_type="function"))
-    assert cg.add_node(CallGraphNode(node_id="b", module="m", qualified_name="b", node_type="function"))
-    assert cg.add_node(CallGraphNode(node_id="c", module="m", qualified_name="c", node_type="external_symbol", is_external=True))
+    assert cg.add_node(
+        CallGraphNode(node_id="a", module="m", qualified_name="a", node_type="function")
+    )
+    assert cg.add_node(
+        CallGraphNode(node_id="b", module="m", qualified_name="b", node_type="function")
+    )
+    assert cg.add_node(
+        CallGraphNode(
+            node_id="c",
+            module="m",
+            qualified_name="c",
+            node_type="external_symbol",
+            is_external=True,
+        )
+    )
     # 4th node triggers truncation
-    assert not cg.add_node(CallGraphNode(node_id="d", module="m", qualified_name="d", node_type="external_symbol", is_external=True))
+    assert not cg.add_node(
+        CallGraphNode(
+            node_id="d",
+            module="m",
+            qualified_name="d",
+            node_type="external_symbol",
+            is_external=True,
+        )
+    )
     assert cg.truncated is True
 
     assert cg.add_edge(caller="a", callee="b", resolution_method="direct", location=loc1)
@@ -51,12 +68,16 @@ def test_call_graph_deduplicates_edges_and_enforces_limits() -> None:
     assert serial["node_count"] == 3
     assert serial["edge_count"] == 1
     assert isinstance(builder.build(index, outcome), PythonCallGraph)
-    assert ResolvedCallRecord(caller="a", callee="b", resolution_method="direct", is_external=False, location=loc1).caller == "a"
+    assert (
+        ResolvedCallRecord(
+            caller="a", callee="b", resolution_method="direct", is_external=False, location=loc1
+        ).caller
+        == "a"
+    )
 
 
 @pytest.mark.unit
 def test_call_graph_cycles_path_limit_and_depth_cutoff() -> None:
-    from packages.core.models.reachability import CallGraphNode
 
     cg = PythonCallGraph()
     loc = CodeLocation(file="m.py", line=1)
@@ -136,7 +157,6 @@ def _fn_node(nid: str):  # type: ignore[no-untyped-def]
 
 def _dense_layered_graph(layers: int, width: int) -> PythonCallGraph:
     """Complete bipartite layers: width**layers simple paths from 'entry' to the last layer."""
-    from packages.core.models.reachability import CallGraphNode
 
     cg = PythonCallGraph()
     loc = CodeLocation(file="m.py", line=1)
@@ -158,8 +178,6 @@ def test_find_paths_unreachable_target_in_dense_graph_is_linear() -> None:
     """Regression: an unreachable target must not trigger exhaustive simple-path DFS."""
     import time as _time
 
-    from packages.core.models.reachability import CallGraphNode
-
     cg = _dense_layered_graph(layers=12, width=6)  # ~2e9 simple paths
     cg.add_node(_fn_node("isolated"))
     start = _time.monotonic()
@@ -174,7 +192,6 @@ def test_find_paths_unreachable_target_in_dense_graph_is_linear() -> None:
 @pytest.mark.unit
 def test_find_paths_budget_exhaustion_keeps_shortest_path_and_flags_truncation() -> None:
     """Budget exhaustion must never hide reachability, and must be reported as truncation."""
-    from packages.core.models.reachability import CallGraphNode
 
     cg = _dense_layered_graph(layers=10, width=5)
     loc = CodeLocation(file="m.py", line=1)

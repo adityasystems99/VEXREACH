@@ -10,9 +10,7 @@ from packages.core.analysis.python import PythonReachabilityAnalyzer, load_symbo
 from packages.core.engines.attack_path import AttackPathOrchestrator
 from packages.core.models.attack_path import ExposureSurface, TaintFlowStatus
 
-ATTACK_APP = (
-    Path(__file__).resolve().parent.parent / "fixtures" / "attack_path" / "web_app"
-)
+ATTACK_APP = Path(__file__).resolve().parent.parent / "fixtures" / "attack_path" / "web_app"
 
 
 @pytest.mark.unit
@@ -28,7 +26,8 @@ def test_attack_path_separates_exposure_auth_constant_vs_tainted_and_safeloader(
 
     by_ep = {p.entry_point: p for p in report.paths}
 
-    # 1. Public FastAPI endpoint passing untrusted payload -> TAINTED_FLOW_OBSERVED + NETWORK_HTTP_PUBLIC
+    # 1. Public FastAPI endpoint passing untrusted payload -> TAINTED_FLOW_OBSERVED +
+    # NETWORK_HTTP_PUBLIC
     pub = by_ep["routes.public_parse"]
     assert pub.exposure_surface == ExposureSurface.NETWORK_HTTP_PUBLIC
     assert pub.is_network_exposed is True

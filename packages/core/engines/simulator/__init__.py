@@ -23,7 +23,6 @@ class WhatIfSimulator:
         discovery_result: DiscoveryResult,
         proposals: list[PackageUpgradeProposal],
     ) -> WhatIfSimulationReport:
-        pkg_by_id = {p.package_id: p for p in discovery_result.packages}
         intel_by_vid = (
             {v.vulnerability_id: v for v in discovery_result.intelligence.vulnerabilities}
             if discovery_result.intelligence is not None
@@ -42,9 +41,7 @@ class WhatIfSimulator:
 
         for proposal in proposals:
             prop_name = proposal.package_name.strip().lower()
-            matching_pkgs = [
-                p for p in discovery_result.packages if p.name.lower() == prop_name
-            ]
+            matching_pkgs = [p for p in discovery_result.packages if p.name.lower() == prop_name]
             if not matching_pkgs:
                 continue
 
@@ -78,12 +75,17 @@ class WhatIfSimulator:
                         if projected_enum == VersionMatchStatus.NOT_AFFECTED:
                             projected_outcome = "resolved_in_advisory_ranges"
                             note = (
-                                f"Target version '{proposal.target_version}' is outside OSV affected ranges; "
-                                "isolated test execution still required to confirm API compatibility."
+                                f"Target version '{proposal.target_version}' is outside OSV "
+                                f"affected ranges; "
+                                "isolated test execution still required to confirm API "
+                                "compatibility."
                             )
                         elif projected_enum == VersionMatchStatus.AFFECTED:
                             projected_outcome = "remains_affected"
-                            note = f"Target version '{proposal.target_version}' remains inside OSV affected range(s)."
+                            note = (
+                                f"Target version '{proposal.target_version}' remains inside OSV "
+                                f"affected range(s)."
+                            )
 
                     if vuln.vulnerability_id in reach_by_vid:
                         impacted_sites.extend(reach_by_vid[vuln.vulnerability_id])

@@ -86,7 +86,7 @@ class PatchFetcher:
             follow_redirects=False,
         )
 
-    def __enter__(self) -> "PatchFetcher":
+    def __enter__(self) -> PatchFetcher:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -140,7 +140,9 @@ class PatchFetcher:
             return PatchFetchResult(
                 source_ref=str(target),
                 fetch_status=PatchFetchStatus.SIZE_LIMIT_EXCEEDED,
-                warning=f"Local patch exceeds max size ({size} > {self._settings.patch_max_bytes}).",
+                warning=(
+                    f"Local patch exceeds max size ({size} > {self._settings.patch_max_bytes})."
+                ),
             )
         sha256 = calculate_file_sha256(target)
         text = target.read_text(encoding="utf-8", errors="replace")

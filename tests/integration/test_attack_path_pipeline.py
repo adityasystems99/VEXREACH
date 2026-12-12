@@ -39,7 +39,9 @@ runner = CliRunner()
 
 @pytest.mark.integration
 def test_attack_path_full_persistence_and_cli_command(tmp_path: Path) -> None:
-    """Verify Discovery -> OSV -> Reachability -> Attack Paths -> EvidenceStore -> CLI attack-paths."""
+    """Verify Discovery -> OSV -> Reachability -> Attack Paths ->
+    EvidenceStore -> CLI attack-paths.
+    """
     settings = Settings(
         storage_path=tmp_path / "vexreach.db",
         default_output_dir=tmp_path / "out",
@@ -73,7 +75,9 @@ def test_attack_path_full_persistence_and_cli_command(tmp_path: Path) -> None:
         entries=[
             VulnerabilitySymbolEntry(
                 vulnerability_id="CVE-2023-32681",
-                package=SymbolPackageTarget(ecosystem="pypi", name="requests", import_names=["requests"]),
+                package=SymbolPackageTarget(
+                    ecosystem="pypi", name="requests", import_names=["requests"]
+                ),
                 symbols=[
                     CandidateVulnerableSymbol(
                         module="requests",
@@ -96,10 +100,15 @@ def test_attack_path_full_persistence_and_cli_command(tmp_path: Path) -> None:
         entry_point_config=load_entry_point_config(ep_file),
     )
     store.persist_reachability_artifacts(
-        artifacts, bundle.report, call_graph_artifact=bundle.call_graph_artifact, manifest=bundle.manifest
+        artifacts,
+        bundle.report,
+        call_graph_artifact=bundle.call_graph_artifact,
+        manifest=bundle.manifest,
     )
 
-    disc_res, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(disc_res)
+    disc_res, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(
+        disc_res
+    )
     assert ap_report.paths_evaluated == 1
     ap = ap_report.paths[0]
     assert ap.exposure_surface == ExposureSurface.INTERNAL_FUNCTION

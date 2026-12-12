@@ -35,7 +35,9 @@ class RuntimeEvidenceCorrelator:
         *,
         coverage_percent: float | None = None,
     ) -> tuple[DiscoveryResult, RuntimeEvidenceReport, dict[str, list[str]]]:
-        """Correlate observed symbols with candidate vulnerable symbols without asserting safety on misses."""
+        """Correlate observed symbols with candidate vulnerable symbols without asserting safety on
+        misses.
+        """
         received = len(observations)
         truncated = received > self._max
         bounded = observations[: self._max]
@@ -57,7 +59,9 @@ class RuntimeEvidenceCorrelator:
                 qname = rr.candidate_symbol.qualified_name
                 assessed_version = pkg_version.get(rr.package_id or "")
                 for obs in by_symbol.get(qname, []):
-                    if obs.package_name is not None and _norm(obs.package_name) != _norm(rr.package_name):
+                    if obs.package_name is not None and _norm(obs.package_name) != _norm(
+                        rr.package_name
+                    ):
                         rejected[obs.observation_id] = (
                             f"package_identity_mismatch: observed {obs.package_name}, "
                             f"assessed {rr.package_name}"

@@ -118,7 +118,9 @@ def test_api_governance_payload_limit_and_rate_limit(tmp_path: Path) -> None:
 
 
 @pytest.mark.integration
-def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(tmp_path: Path) -> None:
+def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
+    tmp_path: Path,
+) -> None:
     app = create_app(_build_test_settings(tmp_path), trivy_client_factory=_fake_factory)
     client = TestClient(app)
 
@@ -154,7 +156,8 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     view_headers = {"Authorization": "Bearer viewer-tok"}
     adm_headers = {"Authorization": "Bearer admin-tok"}
 
-    # 1. Create synchronous assessment running Discovery + Reachability + Attack Paths + Risk + OpenVEX
+    # 1. Create synchronous assessment running Discovery + Reachability + Attack Paths + Risk +
+    # OpenVEX
     create_resp = client.post(
         "/api/v1/assessments",
         headers=op_headers,
@@ -188,7 +191,9 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     listed = client.get("/api/v1/assessments?limit=10&offset=0", headers=view_headers)
     assert listed.status_code == 200
     assert listed.json()["total"] == 1
-    assert client.get(f"/api/v1/assessments/{assessment_id}", headers=view_headers).status_code == 200
+    assert (
+        client.get(f"/api/v1/assessments/{assessment_id}", headers=view_headers).status_code == 200
+    )
 
     # Non-conflated findings & dependency endpoints
     vulns_resp = client.get(
@@ -206,7 +211,8 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     assert req_v["runtime_execution_observed"] is None
     assert req_v["exploitability_established"] is False
     assert req_v["contextual_risk_score"] is not None
-    # Reachable dependency + verified candidate symbol -> AFFECTED; missing candidate/OSV on other findings -> UNDER_INVESTIGATION
+    # Reachable dependency + verified candidate symbol -> AFFECTED; missing candidate/OSV on other
+    # findings -> UNDER_INVESTIGATION
     assert req_v["openvex_status"] == "affected"
     assert by_vid["CVE-2020-14343"]["openvex_status"] == "under_investigation"
 
@@ -218,13 +224,42 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     assert deps.json()["total"] >= 1
 
     # Engine detail endpoints
-    assert client.get(f"/api/v1/assessments/{assessment_id}/reachability", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/attack-paths", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/risk", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/evidence", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/openvex", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/policy-evaluation", headers=view_headers).status_code == 200
-    assert client.get(f"/api/v1/assessments/{assessment_id}/history", headers=view_headers).status_code == 200
+    assert (
+        client.get(
+            f"/api/v1/assessments/{assessment_id}/reachability", headers=view_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/api/v1/assessments/{assessment_id}/attack-paths", headers=view_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/api/v1/assessments/{assessment_id}/risk", headers=view_headers).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/api/v1/assessments/{assessment_id}/evidence", headers=view_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/api/v1/assessments/{assessment_id}/openvex", headers=view_headers).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/api/v1/assessments/{assessment_id}/policy-evaluation", headers=view_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/api/v1/assessments/{assessment_id}/history", headers=view_headers).status_code
+        == 200
+    )
 
     # Runtime trace ingestion + risk/VEX re-evaluation
     rt_post = client.post(
@@ -246,7 +281,12 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     )
     assert rt_post.status_code == 200, rt_post.text
     assert "CVE-2023-32681" in rt_post.json()["matched_vulnerability_ids"]
-    assert client.get(f"/api/v1/assessments/{assessment_id}/runtime-observations", headers=view_headers).status_code == 200
+    assert (
+        client.get(
+            f"/api/v1/assessments/{assessment_id}/runtime-observations", headers=view_headers
+        ).status_code
+        == 200
+    )
 
     # After runtime observation, non-conflated view marks runtime_execution_observed=True
     vulns_after_rt = client.get(
@@ -307,5 +347,10 @@ def test_api_end_to_end_assessment_lifecycle_non_conflated_views_and_extensions(
     # Admin audit logs recorded mutations and redacted raw Bearer tokens
     audit_entries = client.get("/api/v1/audit-logs", headers=adm_headers).json()
     actions = {row["action"] for row in audit_entries}
-    assert {"create_assessment", "ingest_runtime_observations", "simulate_remediation", "ci_webhook"} <= actions
+    assert {
+        "create_assessment",
+        "ingest_runtime_observations",
+        "simulate_remediation",
+        "ci_webhook",
+    } <= actions
     assert all("operator-tok" not in json.dumps(row) for row in audit_entries)

@@ -1,6 +1,6 @@
 """Canonical Pydantic domain models for static reachability, symbol manifests, and call graphs."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -10,7 +10,7 @@ from pydantic import Field, model_validator
 from packages.core.models.base import VEXReachBaseModel
 
 
-class ReachabilityStatus(str, Enum):
+class ReachabilityStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Legacy Phase 2 categorical reachability state (preserved for backward compatibility)."""
 
     REACHABLE = "reachable"
@@ -30,13 +30,17 @@ class ReachabilityEvidence(VEXReachBaseModel):
     )
     unresolved_dynamic_calls: list[str] = Field(
         default_factory=list,
-        description="Locations where dynamic dispatch (getattr/eval) prevents deterministic traversal",
+        description=(
+            "Locations where dynamic dispatch (getattr/eval) prevents deterministic traversal"
+        ),
     )
     entry_points_evaluated: list[str] = Field(
         default_factory=list,
         description="Application ingress functions analyzed as roots",
     )
-    graph_node_count: int = Field(default=0, description="Total nodes in the parsed application call graph")
+    graph_node_count: int = Field(
+        default=0, description="Total nodes in the parsed application call graph"
+    )
     graph_edge_count: int = Field(default=0, description="Total directed edges in the call graph")
 
 
@@ -45,7 +49,7 @@ class ReachabilityEvidence(VEXReachBaseModel):
 # ---------------------------------------------------------------------------
 
 
-class SymbolSource(str, Enum):
+class SymbolSource(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Origin of a candidate vulnerable symbol assertion."""
 
     CURATED_ADVISORY_ANALYSIS = "curated_advisory_analysis"
@@ -56,7 +60,7 @@ class SymbolSource(str, Enum):
     OTHER = "other"
 
 
-class SymbolConfidence(str, Enum):
+class SymbolConfidence(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Confidence tier of a candidate vulnerable symbol."""
 
     VERIFIED = "verified"
@@ -99,7 +103,9 @@ class CandidateVulnerableSymbol(VEXReachBaseModel):
 
     @model_validator(mode="after")
     def _enforce_ai_safety_and_populate_evidence(self) -> "CandidateVulnerableSymbol":
-        """Ensure AI-generated symbols cannot auto-promote to VERIFIED without deterministic proof."""
+        """Ensure AI-generated symbols cannot auto-promote to
+        VERIFIED without deterministic proof.
+        """
         verified_det = (
             self.evidence.verified_by_deterministic_check if self.evidence is not None else False
         )
@@ -160,7 +166,7 @@ class VulnerabilitySymbolManifest(VEXReachBaseModel):
 # ---------------------------------------------------------------------------
 
 
-class ReachabilityState(str, Enum):
+class ReachabilityState(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Explicit static reachability outcomes preserving scope and uncertainty."""
 
     REACHABLE = "reachable"
@@ -171,7 +177,7 @@ class ReachabilityState(str, Enum):
     TARGET_SYMBOL_NOT_FOUND = "target_symbol_not_found"
 
 
-class DependencySymbolResolutionStatus(str, Enum):
+class DependencySymbolResolutionStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Resolution status of a candidate vulnerable symbol in dependency metadata/sources."""
 
     VERIFIED_IN_DEPENDENCY_SOURCE = "verified_in_dependency_source"
@@ -209,7 +215,9 @@ class EntryPoint(VEXReachBaseModel):
 
     qualified_name: str = Field(..., min_length=1)
     module: str = Field(..., min_length=1)
-    source: str = Field(..., min_length=1, description="user_config, python_main_block, fastapi_route, etc.")
+    source: str = Field(
+        ..., min_length=1, description="user_config, python_main_block, fastapi_route, etc."
+    )
     confidence: Literal["verified", "candidate", "unresolved"] = "verified"
     location: CodeLocation | None = Field(default=None)
     metadata: dict[str, str] = Field(default_factory=dict)
@@ -293,7 +301,10 @@ class ReachabilityResult(VEXReachBaseModel):
     entry_point: str | None = Field(default=None)
     reachable: bool | None = Field(
         default=None,
-        description="True if static path found, False if none in supported subset, None if unresolved/incomplete/missing",
+        description=(
+            "True if static path found, False if none in supported subset, None if "
+            "unresolved/incomplete/missing"
+        ),
     )
     state: ReachabilityState
     path: list[str] = Field(default_factory=list)
@@ -322,7 +333,7 @@ class StaticReachabilityReport(VEXReachBaseModel):
     analyzer_name: str = Field(default="vexreach-python-ast")
     analyzer_version: str = Field(default="0.1.0")
     language: str = Field(default="python")
-    analyzed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    analyzed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     source_snapshot_hash: str | None = Field(default=None)
     manifest_sha256: str | None = Field(default=None)
     files_discovered: int = Field(default=0, ge=0)
@@ -341,9 +352,11 @@ class StaticReachabilityReport(VEXReachBaseModel):
     diagnostics: list[AnalysisDiagnostic] = Field(default_factory=list)
     supported_subset_notes: list[str] = Field(
         default_factory=lambda: [
-            "Static Python AST call-graph analysis (def, async def, classes, methods, nested functions).",
+            "Static Python AST call-graph analysis (def, async def, classes, methods, nested "
+            "functions).",
             "Conservative resolution of absolute, relative, aliased, and module-qualified calls.",
-            "Static reachability indicates a possible call path within the supported subset; it does NOT establish runtime execution or exploitability.",
+            "Static reachability indicates a possible call path within the supported subset; it "
+            "does NOT establish runtime execution or exploitability.",
         ]
     )
 

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import json
+import logging
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -38,6 +38,8 @@ from packages.core.models.risk import VulnerabilityRiskAssessment
 from packages.core.storage.evidence_store import EvidenceStore
 from packages.core.storage.vex_history import SQLiteVEXStore
 
+logger = logging.getLogger(__name__)
+
 
 class SQLiteJobStore:
     """Persists asynchronous backend assessment jobs in SQLite."""
@@ -66,7 +68,7 @@ class SQLiteJobStore:
             )
 
     def create_job(self, target_path: str) -> JobStatusResponse:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         job = JobStatusResponse(
             job_id=str(uuid4()),
             target_path=target_path,
@@ -91,7 +93,7 @@ class SQLiteJobStore:
         assessment_id: str | None = None,
         error: str | None = None,
     ) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         started = now if status == "running" else None
         completed = now if status in {"completed", "failed"} else None
         with self._lock, sqlite3.connect(self._db_path) as conn:
@@ -122,9 +124,7 @@ class SQLiteJobStore:
             target_path=row["target_path"],
             status=row["status"],
             created_at=datetime.fromisoformat(row["created_at"]),
-            started_at=(
-                datetime.fromisoformat(row["started_at"]) if row["started_at"] else None
-            ),
+            started_at=(datetime.fromisoformat(row["started_at"]) if row["started_at"] else None),
             completed_at=(
                 datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None
             ),
@@ -148,11 +148,11 @@ def list_persisted_assessments(
         if not json_file.is_file():
             continue
         try:
-            res = DiscoveryResult.model_validate_json(
-                json_file.read_text(encoding="utf-8")
-            )
+            res = DiscoveryResult.model_validate_json(json_file.read_text(encoding="utf-8"))
             found.append((res, entry))
-        except Exception:
+        except (OSError, ValueError):
+            # Corrupt or unreadable record: skip it rather than fail the whole listing.
+            logger.warning("Skipping unreadable assessment record: %s", entry.name)
             continue
     found.sort(key=lambda item: item[0].scan_metadata.scan_started_at, reverse=True)
     return found
@@ -221,16 +221,12 @@ def build_non_conflated_vulnerabilities(
         risk = risk_by_vid.get(vuln.vulnerability_id)
         vex = vex_by_vid.get(vuln.vulnerability_id)
 
-        cand_syms = [
-            r.candidate_symbol.qualified_name for r in reaches if r.candidate_symbol
-        ]
+        cand_syms = [r.candidate_symbol.qualified_name for r in reaches if r.candidate_symbol]
         any_reachable = any(r.state == ReachabilityState.REACHABLE for r in reaches)
         all_no_path = bool(reaches) and all(
             r.state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET for r in reaches
         )
-        static_path_flag: bool | None = (
-            True if any_reachable else (False if all_no_path else None)
-        )
+        static_path_flag: bool | None = True if any_reachable else (False if all_no_path else None)
         reach_state_str = (
             ReachabilityState.REACHABLE.value
             if any_reachable
@@ -241,13 +237,12 @@ def build_non_conflated_vulnerabilities(
             or res.reachability.truncated
             or res.reachability.files_failed > 0
             or any(
-                r.state
-                in {ReachabilityState.UNRESOLVED, ReachabilityState.ANALYSIS_INCOMPLETE}
+                r.state in {ReachabilityState.UNRESOLVED, ReachabilityState.ANALYSIS_INCOMPLETE}
                 for r in reaches
             )
         )
-        ev_insufficient = not cand_syms or not reaches or (
-            risk.evidence_insufficient if risk else False
+        ev_insufficient = (
+            not cand_syms or not reaches or (risk.evidence_insufficient if risk else False)
         )
         fixed_versions = (
             list(intel.fixed_versions)
@@ -271,9 +266,7 @@ def build_non_conflated_vulnerabilities(
                 candidate_symbols=cand_syms,
                 static_path_identified=static_path_flag,
                 reachability_state=reach_state_str,
-                runtime_execution_observed=(
-                    True if vuln.vulnerability_id in rt_matched else None
-                ),
+                runtime_execution_observed=(True if vuln.vulnerability_id in rt_matched else None),
                 analysis_incomplete=incomplete_flag,
                 evidence_insufficient=ev_insufficient,
                 exploitability_established=False,
@@ -323,7 +316,11 @@ def execute_assessment_pipeline_job(
             ) as intel_orch:
                 result = intel_orch.enrich(discovery_result=result, artifacts=artifacts)
 
-        dep_dirs = [Path(p) for p in request.dependency_source_dirs] if request.dependency_source_dirs else None
+        dep_dirs = (
+            [Path(p) for p in request.dependency_source_dirs]
+            if request.dependency_source_dirs
+            else None
+        )
         ai_manifest = None
         if request.extract_symbols:
             with AISecurityIntelligenceOrchestrator(
@@ -370,9 +367,9 @@ def execute_assessment_pipeline_job(
             evidence_store.persist_assessment(artifacts=artifacts, result=result)
 
         if request.attack_paths:
-            result, ap_report = AttackPathOrchestrator(
-                settings=settings
-            ).analyze_discovery_result(result, target_path=request.target_path)
+            result, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(
+                result, target_path=request.target_path
+            )
             evidence_store.persist_attack_path_artifacts(artifacts, ap_report)
             evidence_store.persist_assessment(artifacts=artifacts, result=result)
 

@@ -1,4 +1,6 @@
-"""File-backed evidence store preserving raw scanner outputs, OSV responses, SBOMs, and provenance."""
+"""File-backed evidence store preserving raw scanner outputs, OSV
+responses, SBOMs, and provenance.
+"""
 
 import json
 import re
@@ -34,7 +36,9 @@ class AssessmentArtifacts:
 
 
 class EvidenceStore:
-    """Persists raw scanner & OSV artifacts alongside normalized assessment reports and SHA-256 hashes."""
+    """Persists raw scanner & OSV artifacts alongside normalized assessment reports and SHA-256
+    hashes.
+    """
 
     def __init__(self, base_output_dir: Path) -> None:
         self.base_output_dir = base_output_dir
@@ -81,9 +85,7 @@ class EvidenceStore:
             cg_path = artifacts.call_graph_path or safe_resolve_path(
                 artifacts.assessment_dir, "call-graph.json"
             )
-            cg_path.write_text(
-                json.dumps(call_graph_artifact, indent=2), encoding="utf-8"
-            )
+            cg_path.write_text(json.dumps(call_graph_artifact, indent=2), encoding="utf-8")
             hashes["call-graph.json"] = calculate_file_sha256(cg_path)
 
         if manifest is not None:
@@ -126,9 +128,7 @@ class EvidenceStore:
             patch_path = artifacts.raw_patch_evidence_path or safe_resolve_path(
                 artifacts.assessment_dir, "raw-patch-evidence.json"
             )
-            patch_path.write_text(
-                json.dumps(raw_patch_payloads, indent=2), encoding="utf-8"
-            )
+            patch_path.write_text(json.dumps(raw_patch_payloads, indent=2), encoding="utf-8")
             patch_hash = calculate_file_sha256(patch_path)
             hashes["raw-patch-evidence.json"] = patch_hash
             report.raw_patch_evidence_path = str(patch_path)
@@ -143,9 +143,7 @@ class EvidenceStore:
         sym_path = artifacts.candidate_symbols_path or safe_resolve_path(
             artifacts.assessment_dir, "candidate-symbols.json"
         )
-        sym_path.write_text(
-            report.generated_manifest.model_dump_json(indent=2), encoding="utf-8"
-        )
+        sym_path.write_text(report.generated_manifest.model_dump_json(indent=2), encoding="utf-8")
         hashes["candidate-symbols.json"] = calculate_file_sha256(sym_path)
         return hashes
 
@@ -174,9 +172,7 @@ class EvidenceStore:
         vex_path = artifacts.openvex_path or safe_resolve_path(
             artifacts.assessment_dir, "openvex.vex.json"
         )
-        vex_path.write_text(
-            policy_report.openvex_document.to_openvex_json(), encoding="utf-8"
-        )
+        vex_path.write_text(policy_report.openvex_document.to_openvex_json(), encoding="utf-8")
         hashes["openvex.vex.json"] = calculate_file_sha256(vex_path)
 
         policy_path = artifacts.policy_evaluation_path or safe_resolve_path(
@@ -212,27 +208,13 @@ class EvidenceStore:
                 assessment_dir, "reachability-analysis.json"
             ),
             call_graph_path=safe_resolve_path(assessment_dir, "call-graph.json"),
-            candidate_symbols_path=safe_resolve_path(
-                assessment_dir, "candidate-symbols.json"
-            ),
-            ai_intelligence_path=safe_resolve_path(
-                assessment_dir, "ai-intelligence.json"
-            ),
-            raw_patch_evidence_path=safe_resolve_path(
-                assessment_dir, "raw-patch-evidence.json"
-            ),
-            attack_paths_path=safe_resolve_path(
-                assessment_dir, "attack-paths.json"
-            ),
-            openvex_path=safe_resolve_path(
-                assessment_dir, "openvex.vex.json"
-            ),
-            policy_evaluation_path=safe_resolve_path(
-                assessment_dir, "policy-evaluation.json"
-            ),
-            risk_assessment_path=safe_resolve_path(
-                assessment_dir, "risk-assessment.json"
-            ),
+            candidate_symbols_path=safe_resolve_path(assessment_dir, "candidate-symbols.json"),
+            ai_intelligence_path=safe_resolve_path(assessment_dir, "ai-intelligence.json"),
+            raw_patch_evidence_path=safe_resolve_path(assessment_dir, "raw-patch-evidence.json"),
+            attack_paths_path=safe_resolve_path(assessment_dir, "attack-paths.json"),
+            openvex_path=safe_resolve_path(assessment_dir, "openvex.vex.json"),
+            policy_evaluation_path=safe_resolve_path(assessment_dir, "policy-evaluation.json"),
+            risk_assessment_path=safe_resolve_path(assessment_dir, "risk-assessment.json"),
         )
 
     def persist_raw_osv_evidence(
@@ -282,9 +264,7 @@ class EvidenceStore:
                 artifacts.reachability_analysis_path
             )
         if artifacts.call_graph_path is not None and artifacts.call_graph_path.is_file():
-            evidence_hashes["call-graph.json"] = calculate_file_sha256(
-                artifacts.call_graph_path
-            )
+            evidence_hashes["call-graph.json"] = calculate_file_sha256(artifacts.call_graph_path)
         if (
             artifacts.candidate_symbols_path is not None
             and artifacts.candidate_symbols_path.is_file()
@@ -292,10 +272,7 @@ class EvidenceStore:
             evidence_hashes["candidate-symbols.json"] = calculate_file_sha256(
                 artifacts.candidate_symbols_path
             )
-        if (
-            artifacts.ai_intelligence_path is not None
-            and artifacts.ai_intelligence_path.is_file()
-        ):
+        if artifacts.ai_intelligence_path is not None and artifacts.ai_intelligence_path.is_file():
             evidence_hashes["ai-intelligence.json"] = calculate_file_sha256(
                 artifacts.ai_intelligence_path
             )
@@ -306,17 +283,12 @@ class EvidenceStore:
             evidence_hashes["raw-patch-evidence.json"] = calculate_file_sha256(
                 artifacts.raw_patch_evidence_path
             )
-        if (
-            artifacts.attack_paths_path is not None
-            and artifacts.attack_paths_path.is_file()
-        ):
+        if artifacts.attack_paths_path is not None and artifacts.attack_paths_path.is_file():
             evidence_hashes["attack-paths.json"] = calculate_file_sha256(
                 artifacts.attack_paths_path
             )
         if artifacts.openvex_path is not None and artifacts.openvex_path.is_file():
-            evidence_hashes["openvex.vex.json"] = calculate_file_sha256(
-                artifacts.openvex_path
-            )
+            evidence_hashes["openvex.vex.json"] = calculate_file_sha256(artifacts.openvex_path)
         if (
             artifacts.policy_evaluation_path is not None
             and artifacts.policy_evaluation_path.is_file()
@@ -324,10 +296,7 @@ class EvidenceStore:
             evidence_hashes["policy-evaluation.json"] = calculate_file_sha256(
                 artifacts.policy_evaluation_path
             )
-        if (
-            artifacts.risk_assessment_path is not None
-            and artifacts.risk_assessment_path.is_file()
-        ):
+        if artifacts.risk_assessment_path is not None and artifacts.risk_assessment_path.is_file():
             evidence_hashes["risk-assessment.json"] = calculate_file_sha256(
                 artifacts.risk_assessment_path
             )
@@ -368,16 +337,10 @@ class EvidenceStore:
             provenance_payload["reachability_analyzed_at"] = (
                 result.reachability.analyzed_at.isoformat()
             )
-            provenance_payload["reachability_state_counts"] = (
-                result.reachability.state_counts()
-            )
-            provenance_payload["source_snapshot_hash"] = (
-                result.reachability.source_snapshot_hash
-            )
+            provenance_payload["reachability_state_counts"] = result.reachability.state_counts()
+            provenance_payload["source_snapshot_hash"] = result.reachability.source_snapshot_hash
         if result.ai_intelligence is not None:
-            provenance_payload["ai_intelligence_provider"] = (
-                result.ai_intelligence.llm_provider
-            )
+            provenance_payload["ai_intelligence_provider"] = result.ai_intelligence.llm_provider
             provenance_payload["ai_intelligence_generated_at"] = (
                 result.ai_intelligence.generated_at.isoformat()
             )
@@ -388,35 +351,21 @@ class EvidenceStore:
                 result.ai_intelligence.candidates_rejected
             )
         if result.attack_paths is not None:
-            provenance_payload["attack_paths_evaluated"] = (
-                result.attack_paths.paths_evaluated
-            )
+            provenance_payload["attack_paths_evaluated"] = result.attack_paths.paths_evaluated
             provenance_payload["attack_paths_network_exposed"] = (
                 result.attack_paths.network_exposed_paths
             )
-            provenance_payload["attack_paths_tainted"] = (
-                result.attack_paths.taint_observed_paths
-            )
+            provenance_payload["attack_paths_tainted"] = result.attack_paths.taint_observed_paths
         if result.policy_evaluation is not None:
-            provenance_payload["openvex_document_id"] = (
-                result.policy_evaluation.openvex_document.id
-            )
+            provenance_payload["openvex_document_id"] = result.policy_evaluation.openvex_document.id
             provenance_payload["openvex_version"] = (
                 result.policy_evaluation.openvex_document.version
             )
-            provenance_payload["openvex_status_counts"] = (
-                result.policy_evaluation.status_counts
-            )
+            provenance_payload["openvex_status_counts"] = result.policy_evaluation.status_counts
         if result.risk_assessment is not None:
-            provenance_payload["risk_findings_scored"] = (
-                result.risk_assessment.findings_scored
-            )
-            provenance_payload["risk_kev_matches"] = (
-                result.risk_assessment.kev_matches
-            )
-            provenance_payload["risk_priority_counts"] = (
-                result.risk_assessment.priority_counts
-            )
+            provenance_payload["risk_findings_scored"] = result.risk_assessment.findings_scored
+            provenance_payload["risk_kev_matches"] = result.risk_assessment.kev_matches
+            provenance_payload["risk_priority_counts"] = result.risk_assessment.priority_counts
 
         artifacts.provenance_path.write_text(
             json.dumps(provenance_payload, indent=2),
@@ -429,7 +378,9 @@ class EvidenceStore:
         self,
         assessment_id_or_dir: str | Path,
     ) -> tuple[DiscoveryResult, AssessmentArtifacts]:
-        """Load a previously persisted DiscoveryResult by assessment_id or explicit directory path."""
+        """Load a previously persisted DiscoveryResult by
+        assessment_id or explicit directory path.
+        """
         candidate = Path(assessment_id_or_dir)
         if candidate.is_dir() and (candidate / "discovery-assessment.json").is_file():
             assessment_dir = candidate.resolve()

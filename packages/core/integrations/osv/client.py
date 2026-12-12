@@ -57,7 +57,9 @@ def _parse_retry_after(header_val: str | None) -> float | None:
 
 
 class OSVClient:
-    """Synchronous HTTP client for https://api.osv.dev/v1/ with timeouts, size bounds, and retries."""
+    """Synchronous HTTP client for https://api.osv.dev/v1/ with
+    timeouts, size bounds, and retries.
+    """
 
     def __init__(
         self,
@@ -116,7 +118,9 @@ class OSVClient:
             ) from err
         return parsed, raw_payload
 
-    def query(self, request: OSVQueryRequest) -> tuple[list[OSVVulnerability], list[dict[str, Any]]]:
+    def query(
+        self, request: OSVQueryRequest
+    ) -> tuple[list[OSVVulnerability], list[dict[str, Any]]]:
         """Query vulnerabilities for a single package/version/PURL via POST /v1/query."""
         endpoint = f"{self.base_url}/query"
         all_vulns: list[OSVVulnerability] = []
@@ -222,7 +226,9 @@ class OSVClient:
         json_body: dict[str, Any] | None = None,
         not_found_is_specific: bool = False,
     ) -> dict[str, Any]:
-        """Execute an HTTP request with bounded streaming, retries on 429/5xx, and JSON validation."""
+        """Execute an HTTP request with bounded streaming, retries on
+        429/5xx, and JSON validation.
+        """
         last_exc: Exception | None = None
 
         for attempt in range(self.max_retries + 1):
@@ -231,9 +237,9 @@ class OSVClient:
                     status = response.status_code
 
                     if status == 404 and not_found_is_specific:
-                        snippet = self._read_bounded_bytes(response).decode("utf-8", errors="replace")[
-                            :_MAX_SNIPPET_CHARS
-                        ]
+                        snippet = self._read_bounded_bytes(response).decode(
+                            "utf-8", errors="replace"
+                        )[:_MAX_SNIPPET_CHARS]
                         raise OSVNotFoundError(
                             f"OSV vulnerability resource not found (HTTP 404): {url}",
                             status_code=404,
@@ -242,11 +248,15 @@ class OSVClient:
 
                     if status == 429:
                         retry_after = _parse_retry_after(response.headers.get("Retry-After"))
-                        snippet = self._read_bounded_bytes(response).decode("utf-8", errors="replace")[
-                            :_MAX_SNIPPET_CHARS
-                        ]
+                        snippet = self._read_bounded_bytes(response).decode(
+                            "utf-8", errors="replace"
+                        )[:_MAX_SNIPPET_CHARS]
                         if attempt < self.max_retries:
-                            delay = retry_after if retry_after is not None else min(0.5 * (2**attempt), _MAX_BACKOFF_SECONDS)
+                            delay = (
+                                retry_after
+                                if retry_after is not None
+                                else min(0.5 * (2**attempt), _MAX_BACKOFF_SECONDS)
+                            )
                             self.sleep_fn(delay)
                             continue
                         raise OSVRateLimitError(
@@ -257,9 +267,9 @@ class OSVClient:
                         )
 
                     if status in {500, 502, 503, 504}:
-                        snippet = self._read_bounded_bytes(response).decode("utf-8", errors="replace")[
-                            :_MAX_SNIPPET_CHARS
-                        ]
+                        snippet = self._read_bounded_bytes(response).decode(
+                            "utf-8", errors="replace"
+                        )[:_MAX_SNIPPET_CHARS]
                         if attempt < self.max_retries:
                             self.sleep_fn(min(0.5 * (2**attempt), _MAX_BACKOFF_SECONDS))
                             continue
@@ -270,9 +280,9 @@ class OSVClient:
                         )
 
                     if status < 200 or status >= 300:
-                        snippet = self._read_bounded_bytes(response).decode("utf-8", errors="replace")[
-                            :_MAX_SNIPPET_CHARS
-                        ]
+                        snippet = self._read_bounded_bytes(response).decode(
+                            "utf-8", errors="replace"
+                        )[:_MAX_SNIPPET_CHARS]
                         raise OSVHTTPError(
                             f"OSV API returned HTTP {status} for {url}: {snippet}",
                             status_code=status,

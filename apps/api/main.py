@@ -73,7 +73,8 @@ def create_app(
         version=__version__,
         description=(
             "Backend Vulnerability Intelligence API distinguishing vulnerable dependency "
-            "presence, candidate symbols, static call paths, runtime observations, and OpenVEX policy."
+            "presence, candidate symbols, static call paths, runtime observations, and OpenVEX "
+            "policy."
         ),
         openapi_url="/api/v1/openapi.json",
         docs_url="/api/v1/docs",
@@ -578,7 +579,10 @@ def create_app(
             accepted=True,
             event_type=payload.event_type,
             reassessment_plan=plan,
-            note="CI event processed via ContinuousEvidenceTracker without duplicating analysis engines.",
+            note=(
+                "CI event processed via ContinuousEvidenceTracker without duplicating analysis "
+                "engines."
+            ),
         )
 
     @app.get(

@@ -20,10 +20,7 @@ from packages.core.models.reachability import (
 )
 
 DEP_FIXTURES = (
-    Path(__file__).resolve().parent.parent
-    / "fixtures"
-    / "reachability"
-    / "fake_dep_sources"
+    Path(__file__).resolve().parent.parent / "fixtures" / "reachability" / "fake_dep_sources"
 )
 
 
@@ -98,7 +95,9 @@ def test_dependency_source_ast_verification_never_executes_and_reports_absent() 
     # Without dependency source dir -> DEPENDENCY_SOURCE_UNAVAILABLE
     no_src = DependencySymbolResolver()
     check_unavailable = no_src.verify_symbol(package_name="PyYAML", candidate=cand_present)
-    assert check_unavailable.status == DependencySymbolResolutionStatus.DEPENDENCY_SOURCE_UNAVAILABLE
+    assert (
+        check_unavailable.status == DependencySymbolResolutionStatus.DEPENDENCY_SOURCE_UNAVAILABLE
+    )
     assert check_unavailable.candidate_graph_targets == ["yaml.load"]
 
     # With fake_dep_sources (contains `raise RuntimeError` at module top level!):

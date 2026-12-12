@@ -12,7 +12,7 @@ from pydantic import Field, model_validator
 from packages.core.models.base import VEXReachBaseModel
 
 
-class VEXStatus(str, Enum):
+class VEXStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """OpenVEX defined status values."""
 
     NOT_AFFECTED = "not_affected"
@@ -21,7 +21,7 @@ class VEXStatus(str, Enum):
     UNDER_INVESTIGATION = "under_investigation"
 
 
-class VEXJustification(str, Enum):
+class VEXJustification(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """OpenVEX defined justification values for 'not_affected' status."""
 
     COMPONENT_NOT_PRESENT = "component_not_present"
@@ -48,7 +48,9 @@ class VEXStatement(VEXReachBaseModel):
 
     vulnerability: dict[str, Any] = Field(
         ...,
-        description="Object with 'name' (and optional '@id', 'description', 'aliases') identifying the CVE",
+        description=(
+            "Object with 'name' (and optional '@id', 'description', 'aliases') identifying the CVE"
+        ),
     )
     products: list[str | dict[str, Any]] = Field(
         ...,
@@ -75,11 +77,13 @@ class VEXStatement(VEXReachBaseModel):
             has_impact = bool(self.impact_statement and self.impact_statement.strip())
             if not (has_just or has_impact):
                 raise ValueError(
-                    "OpenVEX 'not_affected' statement MUST include 'justification' or 'impact_statement'."
+                    "OpenVEX 'not_affected' statement MUST include 'justification' or "
+                    "'impact_statement'."
                 )
         elif self.justification is not None:
             raise ValueError(
-                f"OpenVEX 'justification' is only valid when status is 'not_affected' (got '{self.status.value}')."
+                f"OpenVEX 'justification' is only valid when status is 'not_affected' (got "
+                f"'{self.status.value}')."
             )
         return self
 

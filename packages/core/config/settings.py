@@ -76,7 +76,9 @@ class Settings(BaseSettings):
     # Go Static Reachability Engine
     go_path: str = Field(
         default="go",
-        description="Executable name or absolute path to Go CLI binary for Go AST/type reachability",
+        description=(
+            "Executable name or absolute path to Go CLI binary for Go AST/type reachability"
+        ),
     )
     go_analyzer_binary_path: str | None = Field(
         default=None,

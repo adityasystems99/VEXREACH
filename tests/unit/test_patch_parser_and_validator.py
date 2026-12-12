@@ -40,7 +40,9 @@ def test_patch_fetcher_ssrf_allowlist_redirects_and_bounds() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         if url.endswith("redirect_ssrf.diff"):
-            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data"})
+            return httpx.Response(
+                302, headers={"location": "http://169.254.169.254/latest/meta-data"}
+            )
         if url.endswith("oversized.diff"):
             return httpx.Response(200, content=b"+" * 5000)
         return httpx.Response(200, text="diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n")
@@ -52,9 +54,18 @@ def test_patch_fetcher_ssrf_allowlist_redirects_and_bounds() -> None:
     )
 
     # Blocked HTTP, metadata IP, and unapproved host
-    assert fetcher.fetch_url("http://github.com/psf/requests/commit/abc1234.diff").fetch_status == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
-    assert fetcher.fetch_url("https://169.254.169.254/latest").fetch_status == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
-    assert fetcher.fetch_url("https://evil.example/evil.diff").fetch_status == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
+    assert (
+        fetcher.fetch_url("http://github.com/psf/requests/commit/abc1234.diff").fetch_status
+        == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
+    )
+    assert (
+        fetcher.fetch_url("https://169.254.169.254/latest").fetch_status
+        == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
+    )
+    assert (
+        fetcher.fetch_url("https://evil.example/evil.diff").fetch_status
+        == PatchFetchStatus.BLOCKED_UNTRUSTED_URL
+    )
 
     # Redirect to private IP must be blocked
     redir = fetcher.fetch_url("https://github.com/psf/requests/commit/redirect_ssrf.diff")
@@ -72,8 +83,14 @@ def test_patch_fetcher_ssrf_allowlist_redirects_and_bounds() -> None:
 
 @pytest.mark.unit
 def test_ast_version_comparator_and_diff_line_alignment() -> None:
-    before = "class Session:\n    def request(self, url):\n        return url\n\ndef obsolete():\n    pass\n"
-    after = "class Session:\n    def request(self, url):\n        return url.strip()\n\ndef added_guard():\n    return True\n"
+    before = (
+        "class Session:\n    def request(self, url):\n        return url\n\ndef obsolete():\n    "
+        "pass\n"
+    )
+    after = (
+        "class Session:\n    def request(self, url):\n        return url.strip()\n\ndef "
+        "added_guard():\n    return True\n"
+    )
     diffs = compare_python_ast_versions(
         file_path="src/requests/sessions.py",
         before_source=before,
@@ -154,7 +171,9 @@ def test_deterministic_validator_blocks_hallucinated_and_cross_package_symbols()
 
     accepted_q = {c.qualified_name: c for c in result.accepted}
     assert "requests.sessions.Session.request" in accepted_q
-    assert accepted_q["requests.sessions.Session.request"].source == SymbolSource.UPSTREAM_PATCH_DIFF
+    assert (
+        accepted_q["requests.sessions.Session.request"].source == SymbolSource.UPSTREAM_PATCH_DIFF
+    )
     assert accepted_q["requests.sessions.Session.request"].confidence == SymbolConfidence.VERIFIED
 
     assert "requests.get" in accepted_q
@@ -164,7 +183,10 @@ def test_deterministic_validator_blocks_hallucinated_and_cross_package_symbols()
     assert accepted_q["requests.get"].evidence.verified_by_deterministic_check is True
 
     rejected_reasons = {r.qualified_name: r.reason for r in result.rejected}
-    assert rejected_reasons["requests.sessions.Session.nonexistent_vuln_helper"] == "ABSENT_IN_DEPENDENCY_SOURCE_AST"
+    assert (
+        rejected_reasons["requests.sessions.Session.nonexistent_vuln_helper"]
+        == "ABSENT_IN_DEPENDENCY_SOURCE_AST"
+    )
     assert "CROSS_PACKAGE" in rejected_reasons["os.system"]
     assert rejected_reasons["requests.get(); eval('x')"] == "INVALID_SYMBOL_IDENTIFIER_SYNTAX"
 
@@ -193,12 +215,19 @@ def test_patch_fetcher_rejects_redirect_chains_non_200_and_slow_drip() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         if url.endswith("chain.diff"):
-            return httpx.Response(302, headers={"location": "https://raw.githubusercontent.com/hop2"})
+            return httpx.Response(
+                302, headers={"location": "https://raw.githubusercontent.com/hop2"}
+            )
         if url.endswith("/hop2"):
-            return httpx.Response(302, headers={"location": "https://raw.githubusercontent.com/hop3"},
-                                  text="<html>redirect body</html>")
+            return httpx.Response(
+                302,
+                headers={"location": "https://raw.githubusercontent.com/hop3"},
+                text="<html>redirect body</html>",
+            )
         if url.endswith("one_hop.diff"):
-            return httpx.Response(302, headers={"location": "https://patch-diff.githubusercontent.com/raw/x.diff"})
+            return httpx.Response(
+                302, headers={"location": "https://patch-diff.githubusercontent.com/raw/x.diff"}
+            )
         if url.endswith("/raw/x.diff"):
             return httpx.Response(200, text=good)
         if url.endswith("nocontent.diff"):
@@ -206,10 +235,12 @@ def test_patch_fetcher_rejects_redirect_chains_non_200_and_slow_drip() -> None:
         if url.endswith("declared_big.diff"):
             return httpx.Response(200, headers={"content-length": "999999999"}, content=b"")
         if url.endswith("slow.diff"):
+
             def drip():
                 for _ in range(50):
                     _time.sleep(0.05)
                     yield b"+x\n"
+
             return httpx.Response(200, content=drip())
         return httpx.Response(404)
 

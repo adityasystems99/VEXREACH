@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from packages.core.models.attack_path import AttackPathRecord
 from packages.core.models.discovery import (
@@ -15,7 +15,6 @@ from packages.core.models.discovery import (
 from packages.core.models.intelligence import (
     CorrelationOutcome,
     IntelligenceStatus,
-    VersionMatchStatus,
     VulnerabilityIntelligence,
 )
 from packages.core.models.openvex import (
@@ -57,13 +56,15 @@ def evaluate_vex_policy(
     scan_completed = discovery_result.scan_metadata.scan_status == ScanStatus.COMPLETED
     if not scan_completed:
         blocking_gaps.append(
-            f"Scanner status is '{discovery_result.scan_metadata.scan_status.value}', not 'completed'."
+            f"Scanner status is '{discovery_result.scan_metadata.scan_status.value}', not "
+            f"'completed'."
         )
 
     sbom_complete = discovery_result.sbom.completeness_status == SBOMCompletenessStatus.COMPLETE
     if not sbom_complete:
         blocking_gaps.append(
-            f"SBOM completeness status is '{discovery_result.sbom.completeness_status.value}', not 'complete'."
+            f"SBOM completeness status is '{discovery_result.sbom.completeness_status.value}', "
+            f"not 'complete'."
         )
 
     intel_report = discovery_result.intelligence
@@ -78,7 +79,8 @@ def evaluate_vex_policy(
         if intel_report.conflicting_records > 0:
             intel_conflict_free = False
             blocking_gaps.append(
-                f"OSV intelligence detected {intel_report.conflicting_records} conflicting record(s)."
+                f"OSV intelligence detected {intel_report.conflicting_records} conflicting "
+                f"record(s)."
             )
 
     reach_report = discovery_result.reachability
@@ -95,10 +97,12 @@ def evaluate_vex_policy(
         )
         if not reach_complete:
             blocking_gaps.append(
-                "Static reachability analysis hit truncation limits, parse failures, or lacked resolved entry points."
+                "Static reachability analysis hit truncation limits, parse failures, or lacked "
+                "resolved entry points."
             )
         has_verified_dep_sources = any(
-            r.dependency_symbol_status == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+            r.dependency_symbol_status
+            == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
             for r in reach_report.results
         )
 
@@ -132,7 +136,7 @@ def evaluate_vex_policy(
     statements: list[VEXStatement] = []
     decisions: list[VEXPolicyDecision] = []
     warnings: list[str] = []
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     runtime_map = runtime_observations or {}
 
     for vuln in discovery_result.vulnerabilities:
@@ -156,7 +160,10 @@ def evaluate_vex_policy(
         statements.append(statement)
 
     if not discovery_result.vulnerabilities:
-        warnings.append("DiscoveryResult contained 0 vulnerability findings; emitted empty OpenVEX statements list.")
+        warnings.append(
+            "DiscoveryResult contained 0 vulnerability findings; emitted empty OpenVEX statements "
+            "list."
+        )
 
     doc = OpenVEXDocument(
         author=author,
@@ -231,7 +238,8 @@ def _evaluate_single_vulnerability(
             else " Static reachability path found; runtime execution is separate/unobserved."
         )
         action = (
-            f"Static call path reaches vulnerable symbol '{best.candidate_symbol.qualified_name if best.candidate_symbol else 'unknown'}' "
+            f"Static call path reaches vulnerable symbol "
+            f"'{best.candidate_symbol.qualified_name if best.candidate_symbol else 'unknown'}' "
             f"via {' -> '.join(best.path)}.{ap_summary} {fixed_hint}"
         ).strip()
         statement = VEXStatement(
@@ -259,7 +267,8 @@ def _evaluate_single_vulnerability(
     # Rule 2: Advisory intelligence conflict or incomplete intelligence -> UNDER_INVESTIGATION
     if intel is not None and intel.overall_correlation == CorrelationOutcome.CONFLICTING_EVIDENCE:
         uncertainty_notes.append(
-            "Trivy scanner reported finding while OSV version evaluation reported NOT_AFFECTED/conflicting evidence."
+            "Trivy scanner reported finding while OSV version evaluation reported "
+            "NOT_AFFECTED/conflicting evidence."
         )
         note = "Conflict between scanner and advisory ranges preserves under_investigation status."
         return _under_investigation(
@@ -274,7 +283,8 @@ def _evaluate_single_vulnerability(
             uncertainty_notes=uncertainty_notes,
         )
 
-    # Rule 3: Runtime observation without static path -> still conservative AFFECTED / UNDER_INVESTIGATION (never not_affected)
+    # Rule 3: Runtime observation without static path -> still conservative AFFECTED /
+    # UNDER_INVESTIGATION (never not_affected)
     if rt_obs:
         action = (
             f"Runtime execution trace observed vulnerable symbol(s) {rt_obs}; "
@@ -305,7 +315,9 @@ def _evaluate_single_vulnerability(
 
     # Rule 4: Non-Python or unanalyzed finding -> UNDER_INVESTIGATION
     if not reach_list:
-        uncertainty_notes.append("No static reachability evaluation results available for this finding.")
+        uncertainty_notes.append(
+            "No static reachability evaluation results available for this finding."
+        )
         return _under_investigation(
             vuln=vuln,
             vuln_obj=vuln_obj,
@@ -313,7 +325,10 @@ def _evaluate_single_vulnerability(
             product_id=product_id,
             now_iso=now_iso,
             rule="RULE_04_NO_REACHABILITY_RESULTS",
-            rationale="Static reachability analysis produced no evaluation for this finding (non-Python ecosystem or skipped).",
+            rationale=(
+                "Static reachability analysis produced no evaluation for this finding (non-Python "
+                "ecosystem or skipped)."
+            ),
             evidence_ids=evidence_ids,
             uncertainty_notes=uncertainty_notes,
         )
@@ -339,8 +354,7 @@ def _evaluate_single_vulnerability(
         r.state == ReachabilityState.NO_PATH_WITHIN_SUPPORTED_SUBSET for r in reach_list
     )
     all_dep_verified = all(
-        r.dependency_symbol_status
-        == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+        r.dependency_symbol_status == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
         for r in reach_list
     )
     any_unresolved_calls = any(len(r.unresolved_calls) > 0 for r in reach_list)
@@ -350,24 +364,26 @@ def _evaluate_single_vulnerability(
         blockers.append(f"Reachability states include non-negative outcome(s): {states}.")
     if not all_dep_verified:
         blockers.append(
-            "Candidate vulnerable symbol(s) were not deterministically verified against dependency source AST."
+            "Candidate vulnerable symbol(s) were not deterministically verified against "
+            "dependency source AST."
         )
     if any_unresolved_calls:
         blockers.append("Entry-reachable unresolved dynamic calls prevent ruling out execution.")
     if not completeness.reachability_complete_without_truncation:
         blockers.append(
-            "Static call-graph analysis reported truncation, file parse failure, or missing entry points."
+            "Static call-graph analysis reported truncation, file parse failure, or missing entry "
+            "points."
         )
 
     if not blockers:
         syms = [
-            r.candidate_symbol.qualified_name
-            for r in reach_list
-            if r.candidate_symbol is not None
+            r.candidate_symbol.qualified_name for r in reach_list if r.candidate_symbol is not None
         ]
         impact = (
-            f"Complete static AST call-graph analysis found no path from resolved application entry points "
-            f"to dependency-AST-verified vulnerable symbol(s) {syms}, with complete SBOM and zero unresolved dynamic calls."
+            f"Complete static AST call-graph analysis found no path from resolved application "
+            f"entry points "
+            f"to dependency-AST-verified vulnerable symbol(s) {syms}, with complete SBOM and zero "
+            f"unresolved dynamic calls."
         )
         statement = VEXStatement(
             vulnerability=vuln_obj,
@@ -427,7 +443,8 @@ def _candidate_manifest_blockers(reach_list: list[ReachabilityResult]) -> list[s
     if len(declared) != 1 or None in declared or declared != {len(reach_list)}:
         blockers.append(
             "Candidate symbol accounting mismatch: manifest declared "
-            f"{sorted(d for d in declared if d is not None)} symbol(s) but {len(reach_list)} reachability result(s) were produced."
+            f"{sorted(d for d in declared if d is not None)} symbol(s) but {len(reach_list)} "
+            f"reachability result(s) were produced."
         )
     untrusted = sorted(
         r.candidate_symbol.qualified_name
@@ -479,9 +496,7 @@ def _under_investigation(
     return decision, statement
 
 
-def _format_fix_hint(
-    *, vuln: VulnerabilityRecord, intel: VulnerabilityIntelligence | None
-) -> str:
+def _format_fix_hint(*, vuln: VulnerabilityRecord, intel: VulnerabilityIntelligence | None) -> str:
     versions: list[str] = []
     if intel is not None and intel.fixed_versions:
         versions.extend(intel.fixed_versions)

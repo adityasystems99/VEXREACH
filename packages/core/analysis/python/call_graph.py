@@ -65,8 +65,7 @@ class PythonCallGraph:
                         code="CALL_GRAPH_NODE_LIMIT_EXCEEDED",
                         severity="warning",
                         message=(
-                            f"Call graph node cap ({self.max_nodes}) reached; "
-                            "graph was truncated."
+                            f"Call graph node cap ({self.max_nodes}) reached; graph was truncated."
                         ),
                         construct_kind="call_graph",
                     )
@@ -99,14 +98,10 @@ class PythonCallGraph:
         key = (caller, callee)
         if key in self.edges:
             edge = self.edges[key]
-            existing_locs = {
-                (loc.file, loc.line, loc.column) for loc in edge.source_locations
-            }
+            existing_locs = {(loc.file, loc.line, loc.column) for loc in edge.source_locations}
             if (location.file, location.line, location.column) not in existing_locs:
                 edge.source_locations.append(location)
-                edge.source_locations.sort(
-                    key=lambda loc: (loc.file, loc.line, loc.column)
-                )
+                edge.source_locations.sort(key=lambda loc: (loc.file, loc.line, loc.column))
             return True
 
         if len(self.edges) >= self.max_edges:
@@ -117,8 +112,7 @@ class PythonCallGraph:
                         code="CALL_GRAPH_EDGE_LIMIT_EXCEEDED",
                         severity="warning",
                         message=(
-                            f"Call graph edge cap ({self.max_edges}) reached; "
-                            "graph was truncated."
+                            f"Call graph edge cap ({self.max_edges}) reached; graph was truncated."
                         ),
                         construct_kind="call_graph",
                     )
@@ -143,9 +137,7 @@ class PythonCallGraph:
             if ep.qualified_name in self.nodes:
                 node = self.nodes[ep.qualified_name]
                 if not node.is_entry_point:
-                    self.nodes[ep.qualified_name] = node.model_copy(
-                        update={"is_entry_point": True}
-                    )
+                    self.nodes[ep.qualified_name] = node.model_copy(update={"is_entry_point": True})
                     self.graph.nodes[ep.qualified_name]["is_entry_point"] = True
 
     def find_paths(
@@ -196,8 +188,7 @@ class PythonCallGraph:
                 return
             seen_paths.add(key)
             supporting = [
-                self.edges[(raw_path[idx], raw_path[idx + 1])]
-                for idx in range(len(raw_path) - 1)
+                self.edges[(raw_path[idx], raw_path[idx + 1])] for idx in range(len(raw_path) - 1)
             ]
             collected.append(
                 ReachabilityPath(
@@ -274,12 +265,8 @@ class PythonCallGraph:
 
     def to_serializable_dict(self) -> dict[str, Any]:
         """Serialize the call graph deterministically for ``call-graph.json`` evidence."""
-        sorted_nodes = [
-            self.nodes[key].model_dump(mode="json") for key in sorted(self.nodes)
-        ]
-        sorted_edges = [
-            self.edges[key].model_dump(mode="json") for key in sorted(self.edges)
-        ]
+        sorted_nodes = [self.nodes[key].model_dump(mode="json") for key in sorted(self.nodes)]
+        sorted_edges = [self.edges[key].model_dump(mode="json") for key in sorted(self.edges)]
         return {
             "node_count": len(sorted_nodes),
             "edge_count": len(sorted_edges),
@@ -350,9 +337,7 @@ class PythonCallGraphBuilder:
                     )
                 else:
                     ext_module = (
-                        record.callee.rsplit(".", 1)[0]
-                        if "." in record.callee
-                        else record.callee
+                        record.callee.rsplit(".", 1)[0] if "." in record.callee else record.callee
                     )
                     call_graph.add_node(
                         CallGraphNode(

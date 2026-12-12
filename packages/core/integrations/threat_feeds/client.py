@@ -58,7 +58,7 @@ class ThreatFeedClient:
             follow_redirects=False,
         )
 
-    def __enter__(self) -> "ThreatFeedClient":
+    def __enter__(self) -> ThreatFeedClient:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -78,7 +78,9 @@ class ThreatFeedClient:
     ) -> ThreatFeedSnapshot:
         """Load EPSS and CISA KEV records from local snapshots and/or remote feeds cleanly."""
         snap = ThreatFeedSnapshot()
-        norm_cves = sorted({c.strip().upper() for c in cve_ids if c.strip().upper().startswith("CVE-")})
+        norm_cves = sorted(
+            {c.strip().upper() for c in cve_ids if c.strip().upper().startswith("CVE-")}
+        )
 
         if kev_file is not None:
             self._load_kev_from_file(kev_file, snap)
@@ -179,6 +181,4 @@ class ThreatFeedClient:
                 pct_val = min(1.0, max(0.0, float(row.get("percentile", 0.0))))
             except (TypeError, ValueError):
                 continue
-            snap.epss_by_cve[cve] = EPSSRecord(
-                cve_id=cve, epss=epss_val, percentile=pct_val
-            )
+            snap.epss_by_cve[cve] = EPSSRecord(cve_id=cve, epss=epss_val, percentile=pct_val)

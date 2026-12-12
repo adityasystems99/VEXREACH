@@ -1,4 +1,6 @@
-"""Unit tests verifying offline Kubernetes manifest builders, Helm/RBAC least-privilege guards, and Docker backend config."""
+"""Unit tests verifying offline Kubernetes manifest builders, Helm/RBAC least-privilege guards, and
+Docker backend config.
+"""
 
 from __future__ import annotations
 
@@ -92,7 +94,9 @@ def test_k8s_rbac_docker_and_helm_manifests_enforce_least_privilege() -> None:
 
     import json
 
-    contract = json.loads((REPO_ROOT / "contracts" / "analysis_contract.json").read_text(encoding="utf-8"))
+    contract = json.loads(
+        (REPO_ROOT / "contracts" / "analysis_contract.json").read_text(encoding="utf-8")
+    )
     assert "StaticReachabilityReport" in contract.get("schemas", {})
 
     chart_yaml = (REPO_ROOT / "deploy" / "helm" / "vexreach" / "Chart.yaml").read_text(

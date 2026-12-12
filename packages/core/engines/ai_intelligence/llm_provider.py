@@ -112,7 +112,8 @@ def parse_llm_json_safely(
     if found_forbidden:
         unauthorized = True
         warnings.append(
-            f"LLM_UNAUTHORIZED_VERDICT_IGNORED: stripped disallowed verdict key(s) {found_forbidden}."
+            f"LLM_UNAUTHORIZED_VERDICT_IGNORED: stripped disallowed verdict key(s) "
+            f"{found_forbidden}."
         )
         for bad_key in list(parsed_obj):
             if bad_key.lower() in _FORBIDDEN_STATUS_KEYS:
@@ -151,9 +152,7 @@ def parse_llm_json_safely(
         model_name=model_name,
         mechanism_summary=validated.mechanism_summary.strip(),
         affected_component_hint=(
-            validated.affected_component_hint.strip()
-            if validated.affected_component_hint
-            else None
+            validated.affected_component_hint.strip() if validated.affected_component_hint else None
         ),
         proposed_symbols=clean_proposals,
         unauthorized_verdict_stripped=unauthorized,
@@ -209,10 +208,10 @@ class LLMProvider(ABC):
     def analyze_structured(self, request: LLMAnalysisRequest) -> LLMAnalysisResponse:
         """Analyze advisory/patch context and return unverified candidate symbols."""
 
-    def close(self) -> None:
+    def close(self) -> None:  # noqa: B027 - optional hook, default no-op
         """Release underlying HTTP connections if owned by this provider."""
 
-    def __enter__(self) -> "LLMProvider":
+    def __enter__(self) -> LLMProvider:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -512,9 +511,7 @@ def build_llm_provider(
     """Instantiate configured LLM provider with explicit missing-credential validation."""
     cfg = settings or get_settings()
     mode = cfg.llm_provider
-    api_key = (
-        cfg.llm_api_key.get_secret_value().strip() if cfg.llm_api_key else None
-    ) or None
+    api_key = (cfg.llm_api_key.get_secret_value().strip() if cfg.llm_api_key else None) or None
 
     if mode in _CUSTOM_PROVIDER_REGISTRY:
         return _CUSTOM_PROVIDER_REGISTRY[mode](cfg, http_client, require_credentials)
@@ -542,9 +539,7 @@ def build_llm_provider(
 
     if mode in {"openai", "openai_compatible", "openrouter"}:
         default_url = (
-            "https://openrouter.ai/api/v1"
-            if mode == "openrouter"
-            else "https://api.openai.com/v1"
+            "https://openrouter.ai/api/v1" if mode == "openrouter" else "https://api.openai.com/v1"
         )
         base_url = cfg.llm_api_base_url or default_url
         return OpenAICompatibleLLMProvider(
@@ -571,9 +566,7 @@ def build_llm_provider(
         )
 
     if mode == "gemini":
-        base_url = (
-            cfg.llm_api_base_url or "https://generativelanguage.googleapis.com/v1beta"
-        )
+        base_url = cfg.llm_api_base_url or "https://generativelanguage.googleapis.com/v1beta"
         return GeminiLLMProvider(
             base_url=base_url,
             model=cfg.llm_model,

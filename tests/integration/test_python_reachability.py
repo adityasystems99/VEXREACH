@@ -54,11 +54,7 @@ def _analyze_fixture(
 ):
     repo_dir = REACH_FIXTURES / fixture_name
     manifest, sha = load_symbol_manifest(repo_dir / manifest_name)
-    ep_config = (
-        load_entry_point_config(repo_dir / entry_points_name)
-        if entry_points_name
-        else None
-    )
+    ep_config = load_entry_point_config(repo_dir / entry_points_name) if entry_points_name else None
     analyzer = PythonReachabilityAnalyzer()
     return analyzer.analyze_repository(
         repo_dir,
@@ -77,7 +73,10 @@ def test_fixture_a_direct_call() -> None:
     res = bundle.report.results[0]
     assert res.state == ReachabilityState.REACHABLE
     assert res.reachable is True
-    assert res.dependency_symbol_status == DependencySymbolResolutionStatus.DEPENDENCY_SOURCE_UNAVAILABLE
+    assert (
+        res.dependency_symbol_status
+        == DependencySymbolResolutionStatus.DEPENDENCY_SOURCE_UNAVAILABLE
+    )
     assert res.path == ["main.__main__", "yaml.load"]
     assert res.path_length == 1
     assert res.supporting_edges[0].source_locations[0].file == "main.py"
@@ -128,8 +127,7 @@ def test_fixture_e_no_path_within_supported_subset_never_claims_unreachable() ->
     assert any(ep.source == "flask_route" for ep in bundle.report.entry_points)
     # Dead helper exists in call graph but has no path from entry points
     assert "unused.dead_legacy_loader" in bundle.call_graph_artifact["nodes"] or any(
-        n["node_id"] == "unused.dead_legacy_loader"
-        for n in bundle.call_graph_artifact["nodes"]
+        n["node_id"] == "unused.dead_legacy_loader" for n in bundle.call_graph_artifact["nodes"]
     )
 
 
@@ -155,9 +153,7 @@ def test_fixture_g_mutual_recursion_terminates_cleanly() -> None:
 
 @pytest.mark.integration
 def test_fixture_h_cyclic_imports_and_user_entry_points() -> None:
-    bundle = _analyze_fixture(
-        "fixture_h_cyclic_imports", entry_points_name="entry_points.json"
-    )
+    bundle = _analyze_fixture("fixture_h_cyclic_imports", entry_points_name="entry_points.json")
     res = bundle.report.results[0]
     assert res.state == ReachabilityState.REACHABLE
     assert res.reachable is True
@@ -185,24 +181,32 @@ def test_fixture_i_nested_functions_and_class_methods() -> None:
 
 @pytest.mark.integration
 def test_fixture_j_dependency_source_verified_vs_missing_vs_absent_symbol() -> None:
-    # 1. Dependency source present and defines yaml.load -> VERIFIED_IN_DEPENDENCY_SOURCE + REACHABLE
+    # 1. Dependency source present and defines yaml.load -> VERIFIED_IN_DEPENDENCY_SOURCE +
+    # REACHABLE
     verified = _analyze_fixture(
         "fixture_a_direct",
         manifest_name="symbols.json",
         dependency_source_dirs=[FAKE_DEP_SOURCES],
     )
     v_res = verified.report.results[0]
-    assert v_res.dependency_symbol_status == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+    assert (
+        v_res.dependency_symbol_status
+        == DependencySymbolResolutionStatus.VERIFIED_IN_DEPENDENCY_SOURCE
+    )
     assert v_res.state == ReachabilityState.REACHABLE
 
-    # 2. Dependency source present and does NOT define yaml.nonexistent_api -> TARGET_SYMBOL_NOT_FOUND
+    # 2. Dependency source present and does NOT define yaml.nonexistent_api ->
+    # TARGET_SYMBOL_NOT_FOUND
     absent = _analyze_fixture(
         "fixture_a_direct",
         manifest_name="symbols_absent.json",
         dependency_source_dirs=[FAKE_DEP_SOURCES],
     )
     a_res = absent.report.results[0]
-    assert a_res.dependency_symbol_status == DependencySymbolResolutionStatus.NOT_FOUND_IN_DEPENDENCY_SOURCE
+    assert (
+        a_res.dependency_symbol_status
+        == DependencySymbolResolutionStatus.NOT_FOUND_IN_DEPENDENCY_SOURCE
+    )
     assert a_res.state == ReachabilityState.TARGET_SYMBOL_NOT_FOUND
     assert a_res.reachable is None
 
@@ -343,7 +347,9 @@ def test_discovery_osv_and_python_reachability_full_pipeline(tmp_path: Path) -> 
         entries=[
             VulnerabilitySymbolEntry(
                 vulnerability_id="CVE-2023-32681",
-                package=SymbolPackageTarget(ecosystem="pypi", name="requests", import_names=["requests"]),
+                package=SymbolPackageTarget(
+                    ecosystem="pypi", name="requests", import_names=["requests"]
+                ),
                 symbols=[
                     CandidateVulnerableSymbol(
                         module="requests",

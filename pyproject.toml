@@ -47,7 +47,8 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=5.0.0",
     "pyyaml>=6.0",
-    "ruff>=0.4.0",
+    # Pinned: an unpinned linter picks up new rules on release and breaks CI without code changes.
+    "ruff==0.17.7",
     "mypy>=1.10.0",
 ]
 
@@ -88,6 +89,27 @@ select = ["E", "F", "I", "N", "W", "UP", "B", "S"]
 ignore = [
     "S101", # Allow assert in tests
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency markers are evaluated per request by FastAPI, not once at import.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "apps.api.security.require_role",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Analysis targets: deliberately vulnerable sample apps (unsafe yaml.load, xml parsing,
+# fake third-party packages) that the reachability engine must detect. Editing them
+# would change what the tests prove (including asserted line numbers), so no lint rule
+# applies to them; syntax errors are still reported.
+"tests/fixtures/**" = ["ALL"]
+# Test literals: fake paths that are never opened and fake tokens for mocked clients.
+"tests/**" = ["S105", "S106", "S108"]
+
+[tool.ruff.format]
+# Fixture line numbers are asserted by reachability tests; never reformat them.
+exclude = ["tests/fixtures/**", "**/*.md"]
 
 [tool.mypy]
 python_version = "3.12"

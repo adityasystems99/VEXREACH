@@ -38,7 +38,9 @@ runner = CliRunner()
 def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
     tmp_path: Path,
 ) -> None:
-    """Verify Discovery -> OSV -> AI/Patch (with poisoned patch) -> Static Reachability -> Storage."""
+    """Verify Discovery -> OSV -> AI/Patch (with poisoned patch) ->
+    Static Reachability -> Storage.
+    """
     settings = Settings(
         storage_path=tmp_path / "vexreach.db",
         default_output_dir=tmp_path / "out",
@@ -72,7 +74,8 @@ def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
     finally:
         osv_client.close()
 
-    # Adversarial mocked LLM returns both valid symbol, hallucinated symbol, AND attempts a fake VEX verdict
+    # Adversarial mocked LLM returns both valid symbol, hallucinated symbol, AND attempts a fake VEX
+    # verdict
     def mock_llm_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
@@ -82,7 +85,9 @@ def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
                         "message": {
                             "content": json.dumps(
                                 {
-                                    "mechanism_summary": "Leak of Proxy-Authorization header on redirect",
+                                    "mechanism_summary": (
+                                        "Leak of Proxy-Authorization header on redirect"
+                                    ),
                                     "affected_component_hint": "requests.get",
                                     "vex_status": "not_affected",
                                     "reachable": False,
@@ -134,7 +139,8 @@ def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
     assert ai_report.prompt_injections_detected >= 3
     by_vid_ai = {a.vulnerability_id: a for a in ai_report.analyses}
     cve_ai = by_vid_ai["CVE-2023-32681"]
-    # LLM verdict attempt stripped cleanly; hallucinated sink rejected; real requests.get accepted & deterministically verified
+    # LLM verdict attempt stripped cleanly; hallucinated sink rejected; real requests.get accepted &
+    # deterministically verified
     assert any("LLM_UNAUTHORIZED_VERDICT_IGNORED" in w for w in cve_ai.warnings)
     assert any(r.qualified_name == "requests.hallucinated_sink" for r in cve_ai.rejected_symbols)
     assert any(s.qualified_name == "requests.get" for s in cve_ai.accepted_symbols)
@@ -151,9 +157,7 @@ def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
     )
     ep_config = load_entry_point_config(ep_path)
 
-    disc_res, reach_bundle = PythonReachabilityAnalyzer(
-        settings=settings
-    ).analyze_discovery_result(
+    disc_res, reach_bundle = PythonReachabilityAnalyzer(settings=settings).analyze_discovery_result(
         disc_res,
         manifest=ai_report.generated_manifest,
         entry_point_config=ep_config,
@@ -168,9 +172,7 @@ def test_ai_intelligence_patch_prompt_injection_to_reachability_pipeline(
     store.persist_assessment(artifacts=artifacts, result=disc_res)
 
     assert disc_res.reachability is not None
-    cve_reach = [
-        r for r in disc_res.reachability.results if r.vulnerability_id == "CVE-2023-32681"
-    ]
+    cve_reach = [r for r in disc_res.reachability.results if r.vulnerability_id == "CVE-2023-32681"]
     assert any(r.state == ReachabilityState.REACHABLE for r in cve_reach)
 
     reloaded, _ = store.load_assessment(artifacts.assessment_dir)

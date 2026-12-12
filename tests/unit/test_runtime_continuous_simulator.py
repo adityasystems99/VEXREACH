@@ -108,9 +108,7 @@ def _build_fixture_result(target_path: Path, source_hash: str) -> DiscoveryResul
         files_discovered=1,
         files_parsed=1,
         source_snapshot_hash=source_hash,
-        entry_points=[
-            EntryPoint(qualified_name="app.handler", module="app", source="manual")
-        ],
+        entry_points=[EntryPoint(qualified_name="app.handler", module="app", source="manual")],
         results=[
             ReachabilityResult(
                 vulnerability_id="CVE-2023-32681",
@@ -130,7 +128,9 @@ def _build_fixture_result(target_path: Path, source_hash: str) -> DiscoveryResul
         assessment_id="assess-ext-1",
         target=AssessmentTarget(target_path=str(target_path)),
         scan_metadata=ScanMetadata(scan_status=ScanStatus.COMPLETED, scanner_name="trivy"),
-        sbom=SBOMRecord(completeness_status=SBOMCompletenessStatus.COMPLETE, packages=[pkg.package_id]),
+        sbom=SBOMRecord(
+            completeness_status=SBOMCompletenessStatus.COMPLETE, packages=[pkg.package_id]
+        ),
         packages=[pkg],
         vulnerabilities=[vuln],
         intelligence=intel,
@@ -142,7 +142,9 @@ def _build_fixture_result(target_path: Path, source_hash: str) -> DiscoveryResul
 def test_runtime_correlator_and_non_observation_never_triggers_not_affected(tmp_path: Path) -> None:
     app_dir = tmp_path / "app"
     app_dir.mkdir()
-    (app_dir / "app.py").write_text("import requests\ndef handler(): return requests.get('https://x')\n", encoding="utf-8")
+    (app_dir / "app.py").write_text(
+        "import requests\ndef handler(): return requests.get('https://x')\n", encoding="utf-8"
+    )
     src_hash = PythonSourceDiscovery().discover(app_dir).source_snapshot_hash
     res = _build_fixture_result(app_dir, src_hash)
 
@@ -162,14 +164,17 @@ def test_runtime_correlator_and_non_observation_never_triggers_not_affected(tmp_
     )
     assert rt_unmatched.matched_vulnerability_ids == []
     assert map_unmatched == {}
-    assert any("NEVER proves unreachability" in item for item in rt_unmatched.instrumentation_limitations)
+    assert any(
+        "NEVER proves unreachability" in item for item in rt_unmatched.instrumentation_limitations
+    )
 
     _, vex_unmatched = OpenVEXOrchestrator(
         settings=settings, vex_history_store=SQLiteVEXStore(settings.storage_path)
     ).generate(res_unmatched, runtime_observations=map_unmatched)
     assert vex_unmatched.decisions[0].decided_status == VEXStatus.AFFECTED
 
-    # 2. Matched observation (requests.get traced at runtime) -> boosts risk & keeps exploitability_established=False
+    # 2. Matched observation (requests.get traced at runtime) -> boosts risk & keeps
+    # exploitability_established=False
     res_matched, rt_matched, map_matched = correlator.ingest_observations(
         res,
         [

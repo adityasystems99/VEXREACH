@@ -158,7 +158,10 @@ class PythonSourceDiscovery:
                         AnalysisDiagnostic(
                             code="SYMLINK_SKIPPED",
                             severity="info",
-                            message=f"Skipped symlink directory: {candidate_dir.relative_to(root_path).as_posix()}",
+                            message=(
+                                f"Skipped symlink directory: "
+                                f"{candidate_dir.relative_to(root_path).as_posix()}"
+                            ),
                             location=CodeLocation(
                                 file=candidate_dir.relative_to(root_path).as_posix(),
                                 line=1,
@@ -174,7 +177,9 @@ class PythonSourceDiscovery:
                         AnalysisDiagnostic(
                             code="PATH_OUTSIDE_ROOT_SKIPPED",
                             severity="warning",
-                            message=f"Skipped directory resolving outside repository root: {dirname}",
+                            message=(
+                                f"Skipped directory resolving outside repository root: {dirname}"
+                            ),
                             construct_kind="path_containment",
                         )
                     )
@@ -207,7 +212,8 @@ class PythonSourceDiscovery:
                             code="PYTHON_FILE_LIMIT_EXCEEDED",
                             severity="warning",
                             message=(
-                                f"Stopped Python file discovery at configured limit of {max_files} files."
+                                f"Stopped Python file discovery at configured limit of "
+                                f"{max_files} files."
                             ),
                             location=CodeLocation(file=rel_posix, line=1),
                             construct_kind="discovery_limit",
@@ -255,9 +261,7 @@ class PythonSourceDiscovery:
             truncated=truncated,
         )
 
-    def _discover_single_file(
-        self, root_path: Path, resolved_file: Path
-    ) -> PythonDiscoveryResult:
+    def _discover_single_file(self, root_path: Path, resolved_file: Path) -> PythonDiscoveryResult:
         diagnostics: list[AnalysisDiagnostic] = []
         rel_posix = resolved_file.relative_to(root_path).as_posix()
         record = self._inspect_file(
