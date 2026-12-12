@@ -7,7 +7,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from typer.testing import CliRunner
 
 from apps.cli.main import app
 from packages.core.analysis.python import (
@@ -31,6 +30,7 @@ from packages.core.models.reachability import (
 )
 from packages.core.storage.advisory_cache import SQLiteAdvisoryCache
 from packages.core.storage.evidence_store import EvidenceStore
+from tests.cli_runner import PlainCliRunner
 from tests.integration.test_discovery_pipeline import _FakeTrivyClient
 from tests.integration.test_intelligence_pipeline import (
     DISCOVERY_FIXTURES,
@@ -40,7 +40,7 @@ from tests.integration.test_intelligence_pipeline import (
 
 REACH_FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "reachability"
 FAKE_DEP_SOURCES = REACH_FIXTURES / "fake_dep_sources"
-runner = CliRunner()
+runner = PlainCliRunner()
 
 
 def _analyze_fixture(
