@@ -1,0 +1,80 @@
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/400-italic.css";
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource/inter/300.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-obsidian: #03050a;
+  --bg-midnight: #070e1d;
+  --fg-ivory: #f4efe6;
+  --fg-muted: #98a2b8;
+  --accent-amber: #f7cf86;
+  --accent-ember: #d97328;
+}
+
+html {
+  background-color: var(--bg-obsidian);
+  color: var(--fg-ivory);
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 35%, #091328 0%, #040711 52%, #020307 100%);
+  color: var(--fg-ivory);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Keyboard accessibility focus ring in controlled warm amber */
+*:focus-visible {
+  outline: 1.5px solid rgba(247, 207, 134, 0.85);
+  outline-offset: 3px;
+}
+
+/* Subtle dark botanical film vignette overlay */
+.film-vignette {
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    transparent 34%,
+    rgba(3, 5, 11, 0.56) 76%,
+    rgba(2, 3, 7, 0.92) 100%
+  );
+}
+
+/* Controlled subtle float animation for background motes (GPU transform only) */
+@keyframes floatMote {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(8px, -16px, 0) scale(1.18);
+    opacity: 0.65;
+  }
+}
+
+.mote-drift {
+  animation: floatMote var(--mote-dur, 9s) ease-in-out infinite;
+  animation-delay: var(--mote-delay, 0s);
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .mote-drift {
+    animation: none !important;
+  }
+}
