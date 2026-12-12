@@ -1,0 +1,6 @@
+# Pinned stable toolchain. Security note: the RUSTSEC-2026-0620 exemption in deny.toml and
+# .cargo/audit.toml depends on NOT building with nightly. Keep this on a stable channel.
+[toolchain]
+channel = "1.93.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

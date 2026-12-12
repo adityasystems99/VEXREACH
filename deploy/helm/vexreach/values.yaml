@@ -1,9 +1,20 @@
 replicaCount: 1
 
+# Single replica only: the SQLite job/history store and in-process rate limiting are per pod.
 image:
   repository: ghcr.io/adityasystems99/vexreach
   pullPolicy: IfNotPresent
-  tag: "latest"
+  # Required. An immutable tag (e.g. git-<sha>) of an image you built from
+  # deploy/docker/Dockerfile and pushed. This repository's CI publishes no image,
+  # and "latest" is rejected at render time.
+  tag: ""
+
+auth:
+  # Required while config.apiAuthEnabled is "true": an existing Secret whose key holds
+  # VEXREACH_API_KEYS ("token1:viewer,token2:operator"). Create it out of band, e.g.
+  #   kubectl create secret generic vexreach-api-keys --from-literal=api-keys=...
+  existingSecret: ""
+  secretKey: "api-keys"
 
 service:
   type: ClusterIP
@@ -25,5 +36,7 @@ config:
   kubernetesEnabled: "true"
 
 persistence:
+  # false: assessments and the SQLite store live in an emptyDir and are lost on restart.
   enabled: false
   storageSize: 5Gi
+  storageClassName: ""

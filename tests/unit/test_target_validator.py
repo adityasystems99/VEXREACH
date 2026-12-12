@@ -17,7 +17,8 @@ def test_validate_valid_repository_detects_manifests_without_executing(tmp_path:
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "requirements.txt").write_text("requests==2.28.1\n", encoding="utf-8")
-    # Put an intentionally broken setup.py to prove TargetValidator never executes/parses Python code
+    # Put an intentionally broken setup.py to prove TargetValidator never executes/parses Python
+    # code
     (repo / "setup.py").write_text("raise RuntimeError('MUST NEVER EXECUTE')", encoding="utf-8")
     (repo / ".git").mkdir()
     (repo / ".git" / "requirements.txt").write_text("ignored==1.0\n", encoding="utf-8")

@@ -76,7 +76,8 @@ def validate_openvex_json_payload(payload: dict[str, Any]) -> tuple[bool, list[s
                 errors.append(f"statements[{idx}].justification '{just}' is invalid.")
             if not (has_just or has_impact):
                 errors.append(
-                    f"statements[{idx}] with status 'not_affected' requires valid 'justification' or 'impact_statement'."
+                    f"statements[{idx}] with status 'not_affected' requires valid 'justification' "
+                    f"or 'impact_statement'."
                 )
         elif just is not None:
             errors.append(

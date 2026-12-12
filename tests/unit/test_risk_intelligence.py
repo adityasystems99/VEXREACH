@@ -71,7 +71,9 @@ def test_threat_feed_client_handles_kev_epss_and_network_gracefully(tmp_path: Pa
 
     # Local JSON snapshots also work cleanly offline
     kev_file = tmp_path / "kev.json"
-    kev_file.write_text(json.dumps({"vulnerabilities": [{"cveID": "CVE-2020-14343"}]}), encoding="utf-8")
+    kev_file.write_text(
+        json.dumps({"vulnerabilities": [{"cveID": "CVE-2020-14343"}]}), encoding="utf-8"
+    )
     snap_local = client.load_snapshot(["CVE-2020-14343"], kev_file=kev_file, fetch_remote=False)
     assert "CVE-2020-14343" in snap_local.kev_by_cve
 
@@ -120,7 +122,9 @@ def test_deterministic_risk_scorer_ranks_kev_reachable_above_verified_no_path() 
     reach = StaticReachabilityReport(
         files_discovered=2,
         files_parsed=2,
-        entry_points=[EntryPoint(qualified_name="routes.fetch", module="routes", source="fastapi_route")],
+        entry_points=[
+            EntryPoint(qualified_name="routes.fetch", module="routes", source="fastapi_route")
+        ],
         results=[
             ReachabilityResult(
                 vulnerability_id="CVE-2023-32681",
@@ -166,14 +170,21 @@ def test_deterministic_risk_scorer_ranks_kev_reachable_above_verified_no_path() 
     disc = DiscoveryResult(
         target=AssessmentTarget(target_path="."),
         scan_metadata=ScanMetadata(scan_status=ScanStatus.COMPLETED),
-        sbom=SBOMRecord(completeness_status=SBOMCompletenessStatus.COMPLETE, packages=[pkg_req.package_id, pkg_yaml.package_id]),
+        sbom=SBOMRecord(
+            completeness_status=SBOMCompletenessStatus.COMPLETE,
+            packages=[pkg_req.package_id, pkg_yaml.package_id],
+        ),
         packages=[pkg_req, pkg_yaml],
         vulnerabilities=[vuln_req, vuln_yaml],
         reachability=reach,
         attack_paths=attack_paths,
     )
 
-    from packages.core.integrations.threat_feeds.client import EPSSRecord, KEVEntry, ThreatFeedSnapshot
+    from packages.core.integrations.threat_feeds.client import (
+        EPSSRecord,
+        KEVEntry,
+        ThreatFeedSnapshot,
+    )
 
     snap = ThreatFeedSnapshot(
         epss_by_cve={"CVE-2023-32681": EPSSRecord("CVE-2023-32681", 0.90, 0.99)},
@@ -183,7 +194,9 @@ def test_deterministic_risk_scorer_ranks_kev_reachable_above_verified_no_path() 
     _, risk_report = RiskIntelligenceOrchestrator().evaluate(
         disc,
         threat_snapshot=snap,
-        workload_context=WorkloadContext(workload_name="checkout-api", internet_facing=True, criticality="critical"),
+        workload_context=WorkloadContext(
+            workload_name="checkout-api", internet_facing=True, criticality="critical"
+        ),
     )
 
     by_vid = {a.vulnerability_id: a for a in risk_report.assessments}

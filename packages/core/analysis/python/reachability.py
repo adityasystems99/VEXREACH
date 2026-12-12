@@ -20,7 +20,6 @@ from packages.core.analysis.python.dependency_symbols import (
 )
 from packages.core.analysis.python.discovery import PythonSourceDiscovery
 from packages.core.analysis.python.entry_points import (
-    EntryPointDetectionResult,
     EntryPointDetector,
 )
 from packages.core.analysis.python.imports import ImportTable, extract_import_table
@@ -28,7 +27,6 @@ from packages.core.analysis.python.parser import parse_python_module
 from packages.core.analysis.python.resolver import (
     PythonCallResolver,
     RepositoryModuleIndex,
-    ResolutionOutcome,
 )
 from packages.core.analysis.python.symbols import ModuleSymbols, extract_module_symbols
 from packages.core.config.settings import Settings, get_settings
@@ -45,7 +43,6 @@ from packages.core.models.reachability import (
     ReachabilityResult,
     ReachabilityState,
     StaticReachabilityReport,
-    SymbolPackageTarget,
     UnresolvedCall,
     VulnerabilitySymbolEntry,
     VulnerabilitySymbolManifest,
@@ -89,9 +86,7 @@ class PythonReachabilityAnalyzer:
         self._settings = settings or get_settings()
         self._discovery = source_discovery or PythonSourceDiscovery(settings=self._settings)
         self._call_resolver = call_resolver or PythonCallResolver()
-        self._graph_builder = call_graph_builder or PythonCallGraphBuilder(
-            settings=self._settings
-        )
+        self._graph_builder = call_graph_builder or PythonCallGraphBuilder(settings=self._settings)
         self._entry_detector = entry_point_detector or EntryPointDetector()
 
     def analyze_repository(
@@ -146,9 +141,7 @@ class PythonReachabilityAnalyzer:
         call_graph.mark_entry_points(ep_result.entry_points)
 
         active_entries = ep_result.active_entry_point_ids
-        entry_reachable_funcs = self._compute_entry_reachable_functions(
-            call_graph, active_entries
-        )
+        entry_reachable_funcs = self._compute_entry_reachable_functions(call_graph, active_entries)
 
         # Map unresolved calls & wildcard modules to quickly check entry-reachable obscuration
         unresolved_by_caller: dict[str, list[UnresolvedCall]] = {}
@@ -208,9 +201,7 @@ class PythonReachabilityAnalyzer:
 
         for target in targets:
             unique_vulns_analyzed.add(target.vulnerability_id)
-            entry = self._match_manifest_entry(
-                target=target, manifest_index=manifest_index
-            )
+            entry = self._match_manifest_entry(target=target, manifest_index=manifest_index)
 
             if entry is None or not entry.symbols:
                 results.append(
@@ -242,9 +233,7 @@ class PythonReachabilityAnalyzer:
                 )
                 continue
 
-            declared_imports = sorted(
-                set(target.import_names) | set(entry.package.import_names)
-            )
+            declared_imports = sorted(set(target.import_names) | set(entry.package.import_names))
             for candidate in entry.symbols:
                 candidate_symbols_evaluated += 1
                 dep_check = dep_resolver.verify_symbol(
@@ -264,13 +253,18 @@ class PythonReachabilityAnalyzer:
                     depth_limit=depth_limit,
                     path_limit=path_limit,
                 )
+                result_item.candidate_manifest_coverage = entry.coverage
+                result_item.candidate_symbols_declared = len(entry.symbols)
                 results.append(result_item)
 
         truncated_overall = (
             discovery_res.truncated
             or call_graph.truncated
             or any(
-                any(d.code in {"CALL_PATH_ENUMERATION_TRUNCATED", "DEPTH_LIMIT_EXCEEDED"} for d in r.diagnostics)
+                any(
+                    d.code in {"CALL_PATH_ENUMERATION_TRUNCATED", "DEPTH_LIMIT_EXCEEDED"}
+                    for d in r.diagnostics
+                )
                 for r in results
             )
         )
@@ -295,7 +289,8 @@ class PythonReachabilityAnalyzer:
         )
 
         logger.info(
-            "Completed Python static reachability analysis: %d files parsed, %d graph nodes, %d graph edges, %d results",
+            "Completed Python static reachability analysis: %d files parsed, %d graph nodes, %d "
+            "graph edges, %d results",
             files_parsed,
             report.graph_node_count,
             report.graph_edge_count,
@@ -343,9 +338,7 @@ class PythonReachabilityAnalyzer:
             max_depth=max_depth,
             max_paths=max_paths,
         )
-        updated_discovery = discovery_result.model_copy(
-            update={"reachability": bundle.report}
-        )
+        updated_discovery = discovery_result.model_copy(update={"reachability": bundle.report})
         return updated_discovery, bundle
 
     @staticmethod
@@ -384,7 +377,9 @@ class PythonReachabilityAnalyzer:
                     continue
 
                 lookup_ids = tuple(
-                    dict.fromkeys([vuln.vulnerability_id, *alias_lookup.get(vuln.vulnerability_id, [])])
+                    dict.fromkeys(
+                        [vuln.vulnerability_id, *alias_lookup.get(vuln.vulnerability_id, [])]
+                    )
                 )
                 targets.append(
                     _AnalysisTarget(
@@ -411,8 +406,10 @@ class PythonReachabilityAnalyzer:
                     )
                 )
 
-            # Also include standalone manifest entries targeting pypi packages not matched by Trivy findings?
-            # Preserve clean correlation: if vulnerabilities were supplied, correlate discovered vulnerabilities.
+            # Also include standalone manifest entries targeting pypi packages not matched by Trivy
+            # findings?
+            # Preserve clean correlation: if vulnerabilities were supplied, correlate discovered
+            # vulnerabilities.
             return targets
 
         if manifest is not None:
@@ -435,9 +432,7 @@ class PythonReachabilityAnalyzer:
                         )
                     )
                     continue
-                matched_pkg = pkg_by_norm_name.get(
-                    canonicalize_pypi_name(entry.package.name)
-                )
+                matched_pkg = pkg_by_norm_name.get(canonicalize_pypi_name(entry.package.name))
                 targets.append(
                     _AnalysisTarget(
                         vulnerability_id=entry.vulnerability_id,
@@ -537,7 +532,35 @@ class PythonReachabilityAnalyzer:
             candidate_targets=dep_check.candidate_graph_targets,
             depth_limit=depth_limit,
             path_limit=path_limit,
+            max_steps=self._settings.max_path_search_steps,
+            time_budget_seconds=self._settings.path_search_timeout_seconds,
         )
+
+        if not search.paths and search.budget_exhausted:
+            diags.append(
+                AnalysisDiagnostic(
+                    code="PATH_SEARCH_BUDGET_EXHAUSTED",
+                    severity="warning",
+                    message=(
+                        "Bounded path search exhausted its step/time budget before completing; "
+                        f"absence of a path to '{candidate.qualified_name}' is not established."
+                    ),
+                    construct_kind="path_traversal",
+                    affected_scope=candidate.qualified_name,
+                )
+            )
+            return ReachabilityResult(
+                vulnerability_id=target.vulnerability_id,
+                package_id=target.package_id,
+                package_name=target.package_name,
+                ecosystem=target.ecosystem,
+                candidate_symbol=candidate,
+                dependency_symbol_status=dep_check.status,
+                reachable=None,
+                state=ReachabilityState.ANALYSIS_INCOMPLETE,
+                diagnostics=diags,
+                evidence_references=evidence_refs,
+            )
 
         if search.paths:
             if search.truncated:
@@ -608,7 +631,8 @@ class PythonReachabilityAnalyzer:
                     severity="warning",
                     message=(
                         "Static analysis is incomplete (missing/failed source files, "
-                        "truncated graph, or missing resolved entry points); cannot rule out reachability."
+                        "truncated graph, or missing resolved entry points); cannot rule out "
+                        "reachability."
                     ),
                     construct_kind="analysis_completeness",
                     affected_scope=candidate.qualified_name,
@@ -675,11 +699,14 @@ class PythonReachabilityAnalyzer:
         candidate_targets: list[str],
         depth_limit: int,
         path_limit: int,
+        max_steps: int = 200_000,
+        time_budget_seconds: float | None = 10.0,
     ) -> PathSearchResult:
         merged_paths = []
         edge_map = {}
         truncated = False
         depth_exceeded = False
+        budget_exhausted = False
 
         for target_symbol in candidate_targets:
             res = call_graph.find_paths(
@@ -687,12 +714,15 @@ class PythonReachabilityAnalyzer:
                 target_symbol,
                 max_depth=depth_limit,
                 max_paths=path_limit,
+                max_steps=max_steps,
+                time_budget_seconds=time_budget_seconds,
             )
             merged_paths.extend(res.paths)
             for edge in res.supporting_edges:
                 edge_map[(edge.caller, edge.callee)] = edge
             truncated = truncated or res.truncated
             depth_exceeded = depth_exceeded or res.depth_limit_exceeded
+            budget_exhausted = budget_exhausted or res.budget_exhausted
 
         merged_paths.sort(key=lambda item: (item.path_length, tuple(item.nodes)))
         if len(merged_paths) > path_limit:
@@ -704,6 +734,7 @@ class PythonReachabilityAnalyzer:
             supporting_edges=[edge_map[k] for k in sorted(edge_map)],
             truncated=truncated,
             depth_limit_exceeded=depth_exceeded,
+            budget_exhausted=budget_exhausted,
         )
 
     @staticmethod

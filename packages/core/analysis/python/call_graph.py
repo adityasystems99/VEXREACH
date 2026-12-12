@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +31,8 @@ class PathSearchResult:
     supporting_edges: list[CallGraphEdge] = field(default_factory=list)
     truncated: bool = False
     depth_limit_exceeded: bool = False
+    budget_exhausted: bool = False
+    steps_used: int = 0
 
 
 class PythonCallGraph:
@@ -62,8 +65,7 @@ class PythonCallGraph:
                         code="CALL_GRAPH_NODE_LIMIT_EXCEEDED",
                         severity="warning",
                         message=(
-                            f"Call graph node cap ({self.max_nodes}) reached; "
-                            "graph was truncated."
+                            f"Call graph node cap ({self.max_nodes}) reached; graph was truncated."
                         ),
                         construct_kind="call_graph",
                     )
@@ -96,14 +98,10 @@ class PythonCallGraph:
         key = (caller, callee)
         if key in self.edges:
             edge = self.edges[key]
-            existing_locs = {
-                (loc.file, loc.line, loc.column) for loc in edge.source_locations
-            }
+            existing_locs = {(loc.file, loc.line, loc.column) for loc in edge.source_locations}
             if (location.file, location.line, location.column) not in existing_locs:
                 edge.source_locations.append(location)
-                edge.source_locations.sort(
-                    key=lambda loc: (loc.file, loc.line, loc.column)
-                )
+                edge.source_locations.sort(key=lambda loc: (loc.file, loc.line, loc.column))
             return True
 
         if len(self.edges) >= self.max_edges:
@@ -114,8 +112,7 @@ class PythonCallGraph:
                         code="CALL_GRAPH_EDGE_LIMIT_EXCEEDED",
                         severity="warning",
                         message=(
-                            f"Call graph edge cap ({self.max_edges}) reached; "
-                            "graph was truncated."
+                            f"Call graph edge cap ({self.max_edges}) reached; graph was truncated."
                         ),
                         construct_kind="call_graph",
                     )
@@ -140,9 +137,7 @@ class PythonCallGraph:
             if ep.qualified_name in self.nodes:
                 node = self.nodes[ep.qualified_name]
                 if not node.is_entry_point:
-                    self.nodes[ep.qualified_name] = node.model_copy(
-                        update={"is_entry_point": True}
-                    )
+                    self.nodes[ep.qualified_name] = node.model_copy(update={"is_entry_point": True})
                     self.graph.nodes[ep.qualified_name]["is_entry_point"] = True
 
     def find_paths(
@@ -152,49 +147,104 @@ class PythonCallGraph:
         *,
         max_depth: int,
         max_paths: int,
+        max_steps: int = 200_000,
+        time_budget_seconds: float | None = 10.0,
     ) -> PathSearchResult:
-        """Enumerate bounded simple call paths from ``entry_point_ids`` to ``target_symbol``."""
+        """Enumerate bounded simple call paths from ``entry_point_ids`` to ``target_symbol``.
+
+        Complexity safeguards (limiting collected paths alone does not bound traversal):
+
+        1. The search space is pruned to ancestors of ``target_symbol`` (one reverse BFS,
+           linear in graph size). Entries that cannot reach the target are skipped without
+           any path enumeration, so unreachable targets never trigger exponential DFS.
+        2. A BFS shortest path is always computed first. If a path exists within
+           ``max_depth`` it is recorded before any budgeted enumeration, so a budget
+           exhaustion can never hide a REACHABLE result.
+        3. Additional paths are enumerated by an iterative DFS bounded by ``max_paths``,
+           ``max_steps`` node expansions and an optional wall-clock budget. Exhausting a
+           budget sets ``truncated``/``budget_exhausted``; callers must treat that as
+           incomplete evidence, never as proof of absence.
+        """
         if target_symbol not in self.graph:
             return PathSearchResult()
 
+        deadline = (
+            time.monotonic() + time_budget_seconds if time_budget_seconds is not None else None
+        )
+        # Nodes that can reach the target (plus the target itself).
+        relevant: set[str] = set(nx.ancestors(self.graph, target_symbol))
+        relevant.add(target_symbol)
+
         collected: list[ReachabilityPath] = []
+        seen_paths: set[tuple[str, ...]] = set()
         truncated = False
         depth_limit_exceeded = False
+        budget_exhausted = False
+        steps = 0
 
-        for entry_id in sorted(set(entry_point_ids)):
-            if entry_id not in self.graph or entry_id == target_symbol:
-                continue
-
-            if len(collected) >= max_paths:
-                if nx.has_path(self.graph, entry_id, target_symbol):
-                    truncated = True
-                continue
-
-            path_iter = nx.all_simple_paths(
-                self.graph, source=entry_id, target=target_symbol, cutoff=max_depth
+        def _record(entry_id: str, raw_path: list[str]) -> None:
+            key = tuple(raw_path)
+            if key in seen_paths:
+                return
+            seen_paths.add(key)
+            supporting = [
+                self.edges[(raw_path[idx], raw_path[idx + 1])] for idx in range(len(raw_path) - 1)
+            ]
+            collected.append(
+                ReachabilityPath(
+                    entry_point=entry_id,
+                    target_symbol=target_symbol,
+                    nodes=list(raw_path),
+                    path_length=len(raw_path) - 1,
+                    supporting_edges=supporting,
+                )
             )
-            found_for_entry = 0
-            for raw_path in path_iter:
-                if len(collected) >= max_paths:
+
+        entries = [
+            e
+            for e in sorted(set(entry_point_ids))
+            if e in self.graph and e != target_symbol and e in relevant
+        ]
+
+        # Phase 1: guaranteed shortest paths (BFS, linear) for every entry that can reach.
+        for entry_id in entries:
+            shortest = nx.shortest_path(self.graph, entry_id, target_symbol)
+            if len(shortest) - 1 > max_depth:
+                depth_limit_exceeded = True
+                continue
+            if len(collected) >= max_paths:
+                truncated = True
+                continue
+            _record(entry_id, shortest)
+
+        # Phase 2: bounded enumeration of additional simple paths.
+        for entry_id in entries:
+            if len(collected) >= max_paths:
+                truncated = True
+                break
+            if budget_exhausted:
+                break
+            stack: list[tuple[str, list[str]]] = [(entry_id, [entry_id])]
+            while stack:
+                steps += 1
+                if steps > max_steps or (deadline is not None and time.monotonic() > deadline):
+                    budget_exhausted = True
                     truncated = True
                     break
-                supporting = [
-                    self.edges[(raw_path[idx], raw_path[idx + 1])]
-                    for idx in range(len(raw_path) - 1)
-                ]
-                collected.append(
-                    ReachabilityPath(
-                        entry_point=entry_id,
-                        target_symbol=target_symbol,
-                        nodes=list(raw_path),
-                        path_length=len(raw_path) - 1,
-                        supporting_edges=supporting,
-                    )
-                )
-                found_for_entry += 1
-
-            if found_for_entry == 0 and nx.has_path(self.graph, entry_id, target_symbol):
-                depth_limit_exceeded = True
+                node, path = stack.pop()
+                if node == target_symbol:
+                    if tuple(path) not in seen_paths:
+                        if len(collected) >= max_paths:
+                            truncated = True
+                            break
+                        _record(entry_id, path)
+                    continue
+                if len(path) - 1 >= max_depth:
+                    continue
+                on_path = set(path)
+                for succ in sorted(self.graph.successors(node), reverse=True):
+                    if succ in relevant and succ not in on_path:
+                        stack.append((succ, [*path, succ]))
 
         collected.sort(key=lambda item: (item.path_length, tuple(item.nodes)))
 
@@ -209,16 +259,14 @@ class PythonCallGraph:
             supporting_edges=supporting_edges,
             truncated=truncated,
             depth_limit_exceeded=depth_limit_exceeded,
+            budget_exhausted=budget_exhausted,
+            steps_used=steps,
         )
 
     def to_serializable_dict(self) -> dict[str, Any]:
         """Serialize the call graph deterministically for ``call-graph.json`` evidence."""
-        sorted_nodes = [
-            self.nodes[key].model_dump(mode="json") for key in sorted(self.nodes)
-        ]
-        sorted_edges = [
-            self.edges[key].model_dump(mode="json") for key in sorted(self.edges)
-        ]
+        sorted_nodes = [self.nodes[key].model_dump(mode="json") for key in sorted(self.nodes)]
+        sorted_edges = [self.edges[key].model_dump(mode="json") for key in sorted(self.edges)]
         return {
             "node_count": len(sorted_nodes),
             "edge_count": len(sorted_edges),
@@ -289,9 +337,7 @@ class PythonCallGraphBuilder:
                     )
                 else:
                     ext_module = (
-                        record.callee.rsplit(".", 1)[0]
-                        if "." in record.callee
-                        else record.callee
+                        record.callee.rsplit(".", 1)[0] if "." in record.callee else record.callee
                     )
                     call_graph.add_node(
                         CallGraphNode(

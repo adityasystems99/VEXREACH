@@ -1,7 +1,9 @@
 # VEXReach Backend Platform Image (API + CLI + Scanner Worker)
 # Frontend UI is strictly excluded; consumes/exposes REST API v1 & OpenVEX 0.2.0 artifacts.
 
-FROM golang:1.22-bookworm AS go-builder
+# Official golang images set GOTOOLCHAIN=local, so the go.mod `toolchain go1.27.5` line is
+# ignored and the builder version is what ships. 1.27.5 carries the GO-2026-7038 fix.
+FROM golang:1.27.5-bookworm AS go-builder
 
 WORKDIR /go-src
 COPY packages/core/analysis/go_worker ./packages/core/analysis/go_worker

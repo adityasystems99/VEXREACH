@@ -15,6 +15,9 @@ downloads/
 eggs/
 .eggs/
 lib/
+# Python packaging rule above must not hide frontend source folders.
+!vexreach-web/src/lib/
+!relay-web/src/lib/
 lib64/
 parts/
 sdist/
@@ -63,3 +66,6 @@ go-benchmark-report.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Evidence signing private keys (generate outside the repository; never commit)
+*.key.pem

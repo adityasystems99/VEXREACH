@@ -50,7 +50,9 @@ class ImportTable:
                 return scoped[name]
         return self.module_bindings.get(name)
 
-    def lookup_dotted(self, dotted_name: str, scope: str | None = None) -> tuple[ImportBinding, str] | None:
+    def lookup_dotted(
+        self, dotted_name: str, scope: str | None = None
+    ) -> tuple[ImportBinding, str] | None:
         """Longest-prefix match for expressions like ``urllib.request.urlopen``.
 
         Returns `(binding, remainder_attribute_path)` where `remainder_attribute_path`
@@ -94,9 +96,7 @@ def extract_import_table(
 
     def record_import_stmt(stmt: ast.stmt, scope: str | None) -> None:
         bindings = (
-            table.module_bindings
-            if scope is None
-            else table.scoped_bindings.setdefault(scope, {})
+            table.module_bindings if scope is None else table.scoped_bindings.setdefault(scope, {})
         )
         dotted_bindings = (
             table.module_dotted_bindings

@@ -102,9 +102,7 @@ def classify_entry_surface(
             for idx, arg in enumerate(all_pos_kw):
                 if arg.arg in {"self", "cls"}:
                     continue
-                default_node = (
-                    defaults[idx - default_offset] if idx >= default_offset else None
-                )
+                default_node = defaults[idx - default_offset] if idx >= default_offset else None
                 ann_str = ast.unparse(arg.annotation) if arg.annotation else ""
                 default_str = ast.unparse(default_node) if default_node else ""
                 loc = CodeLocation(
@@ -136,17 +134,27 @@ def classify_entry_surface(
                             source_kind=src_type,
                             variable_name=arg.arg,
                             location=loc,
-                            description=f"HTTP handler parameter '{arg.arg}' (annotation='{ann_str or 'untyped'}').",
+                            description=(
+                                f"HTTP handler parameter '{arg.arg}' "
+                                f"(annotation='{ann_str or 'untyped'}')."
+                            ),
                         )
                     )
-                    if ann_str and ann_str[0].isupper() and ann_str not in {"str", "bytes", "Request"}:
+                    if (
+                        ann_str
+                        and ann_str[0].isupper()
+                        and ann_str not in {"str", "bytes", "Request"}
+                    ):
                         validation_barriers.append(
                             BarrierEvidence(
                                 barrier_type="input_validation",
                                 mechanism=f"typed_model_parameter:{arg.arg}:{ann_str}",
                                 location=loc,
                                 confidence="low",
-                                notes="Parameter type annotation may enforce structural schema validation, not payload safety.",
+                                notes=(
+                                    "Parameter type annotation may enforce structural schema "
+                                    "validation, not payload safety."
+                                ),
                             )
                         )
                     tainted_params.add(arg.arg)
@@ -178,20 +186,21 @@ def classify_entry_surface(
                     source_kind="http_request_object",
                     variable_name="r *http.Request",
                     location=entry.location,
-                    description="Go HTTP handler receiving incoming *http.Request payload/parameters.",
+                    description=(
+                        "Go HTTP handler receiving incoming *http.Request payload/parameters."
+                    ),
                 )
             )
         route_label = entry.metadata.get("route", entry.qualified_name)
         if auth_barriers:
             surface = ExposureSurface.NETWORK_HTTP_AUTHENTICATED
-            trust_boundaries.append(
-                f"Internet -> Authenticated HTTP Endpoint ({route_label})"
-            )
+            trust_boundaries.append(f"Internet -> Authenticated HTTP Endpoint ({route_label})")
         else:
             surface = ExposureSurface.NETWORK_HTTP_PUBLIC
             trust_boundaries.append(f"Internet -> HTTP Endpoint ({route_label})")
             missing_evidence.append(
-                "No handler-level authentication decorator or Depends() security dependency detected statically; middleware auth outside handler cannot be ruled out."
+                "No handler-level authentication decorator or Depends() security dependency "
+                "detected statically; middleware auth outside handler cannot be ruled out."
             )
         return EntrySurfaceClassification(
             exposure_surface=surface,
@@ -209,9 +218,13 @@ def classify_entry_surface(
             input_sources.append(
                 InputSourceRecord(
                     source_kind="process_argv_env_stdin",
-                    variable_name="os.Args/os.Getenv" if entry.source == "go_main" else "sys.argv/os.environ",
+                    variable_name="os.Args/os.Getenv"
+                    if entry.source == "go_main"
+                    else "sys.argv/os.environ",
                     location=entry.location,
-                    description="Application main entry point executing with local CLI/env/stdin context.",
+                    description=(
+                        "Application main entry point executing with local CLI/env/stdin context."
+                    ),
                 )
             )
         trust_boundaries.append(f"Local Operator / CLI -> {entry.qualified_name}")
@@ -228,7 +241,8 @@ def classify_entry_surface(
 
     trust_boundaries.append(f"Internal Caller -> {entry.qualified_name}")
     missing_evidence.append(
-        "Entry point configured internally without HTTP/CLI ingress metadata; external network exposure not established."
+        "Entry point configured internally without HTTP/CLI ingress metadata; external network "
+        "exposure not established."
     )
     return EntrySurfaceClassification(
         exposure_surface=ExposureSurface.INTERNAL_FUNCTION,

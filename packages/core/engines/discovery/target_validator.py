@@ -155,7 +155,11 @@ class TargetValidator:
 
                 lower = filename.lower()
                 matched_ecosystem = _MANIFEST_ECOSYSTEM_MAP.get(lower)
-                if not matched_ecosystem and lower.startswith("requirements") and lower.endswith(".txt"):
+                if (
+                    not matched_ecosystem
+                    and lower.startswith("requirements")
+                    and lower.endswith(".txt")
+                ):
                     matched_ecosystem = "pypi"
 
                 if matched_ecosystem:

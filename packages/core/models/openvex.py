@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Literal
 from uuid import uuid4
@@ -12,7 +12,7 @@ from pydantic import Field, model_validator
 from packages.core.models.base import VEXReachBaseModel
 
 
-class VEXStatus(str, Enum):
+class VEXStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """OpenVEX defined status values."""
 
     NOT_AFFECTED = "not_affected"
@@ -21,7 +21,7 @@ class VEXStatus(str, Enum):
     UNDER_INVESTIGATION = "under_investigation"
 
 
-class VEXJustification(str, Enum):
+class VEXJustification(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """OpenVEX defined justification values for 'not_affected' status."""
 
     COMPONENT_NOT_PRESENT = "component_not_present"
@@ -48,7 +48,9 @@ class VEXStatement(VEXReachBaseModel):
 
     vulnerability: dict[str, Any] = Field(
         ...,
-        description="Object with 'name' (and optional '@id', 'description', 'aliases') identifying the CVE",
+        description=(
+            "Object with 'name' (and optional '@id', 'description', 'aliases') identifying the CVE"
+        ),
     )
     products: list[str | dict[str, Any]] = Field(
         ...,
@@ -64,7 +66,7 @@ class VEXStatement(VEXReachBaseModel):
     timestamp: str | None = None
 
     @model_validator(mode="after")
-    def _enforce_openvex_020_invariants(self) -> "VEXStatement":
+    def _enforce_openvex_020_invariants(self) -> VEXStatement:
         """Enforce strict OpenVEX 0.2.0 statement validity rules."""
         vuln_name = self.vulnerability.get("name") or self.vulnerability.get("@id")
         if not isinstance(vuln_name, str) or not vuln_name.strip():
@@ -75,11 +77,13 @@ class VEXStatement(VEXReachBaseModel):
             has_impact = bool(self.impact_statement and self.impact_statement.strip())
             if not (has_just or has_impact):
                 raise ValueError(
-                    "OpenVEX 'not_affected' statement MUST include 'justification' or 'impact_statement'."
+                    "OpenVEX 'not_affected' statement MUST include 'justification' or "
+                    "'impact_statement'."
                 )
         elif self.justification is not None:
             raise ValueError(
-                f"OpenVEX 'justification' is only valid when status is 'not_affected' (got '{self.status.value}')."
+                f"OpenVEX 'justification' is only valid when status is 'not_affected' (got "
+                f"'{self.status.value}')."
             )
         return self
 
@@ -100,7 +104,7 @@ class OpenVEXDocument(VEXReachBaseModel):
     author: str = Field(default="VEXReach Automated Assessment Engine", min_length=1)
     role: str = Field(default="Tool", min_length=1)
     timestamp: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat(),
+        default_factory=lambda: datetime.now(UTC).isoformat(),
         description="ISO 8601 creation timestamp",
     )
     version: int = Field(default=1, ge=1, description="Monotonic OpenVEX document version")
@@ -145,11 +149,20 @@ class VEXPolicyDecision(VEXReachBaseModel):
     uncertainty_notes: list[str] = Field(default_factory=list)
 
 
+# Identity of the deterministic policy in packages/core/policies/vex_policy.py. Bump the
+# version whenever any rule, gate or justification mapping changes, so signed evidence can
+# prove which policy produced a verdict. 2.0.0: candidate-manifest completeness/provenance gates.
+OPENVEX_POLICY_ID = "vexreach-openvex-policy"
+OPENVEX_POLICY_VERSION = "2.0.0"
+
+
 class OpenVEXPolicyReport(VEXReachBaseModel):
     """Complete Evidence Aggregation, Policy Evaluation, and OpenVEX emission audit record."""
 
     evaluation_id: str = Field(default_factory=lambda: str(uuid4()))
-    evaluated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    evaluated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    policy_id: str = Field(default=OPENVEX_POLICY_ID)
+    policy_version: str = Field(default=OPENVEX_POLICY_VERSION)
     target_path: str = Field(..., min_length=1)
     openvex_document: OpenVEXDocument
     openvex_sha256: str | None = Field(default=None)

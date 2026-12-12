@@ -16,6 +16,8 @@ metadata:
   labels:
     app.kubernetes.io/name: private-relay
     app.kubernetes.io/component: keygen
+# Create-only: the publisher never updates or patches existing identities. (Kubernetes cannot
+# scope "create" by resourceNames; "get" is limited to the seven identity objects.)
 rules:
   - apiGroups: [""]
     resources: ["configmaps", "secrets"]
@@ -27,14 +29,14 @@ rules:
       - private-relay-middle-config
       - private-relay-exit-config
       - private-relay-client-config
-    verbs: ["get", "update", "patch"]
+    verbs: ["get"]
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames:
       - private-relay-entry-secret
       - private-relay-middle-secret
       - private-relay-exit-secret
-    verbs: ["get", "update", "patch"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -132,22 +134,40 @@ spec:
             - name: KUBECACHEDIR
               value: "/tmp/.kube-cache"
           command: ["/bin/sh", "-ceu"]
+          # Idempotent, create-only publication. Re-running the Job (for example after
+          # ttlSecondsAfterFinished removed it and `kubectl apply -k` recreated it) must never
+          # rotate identities: if all seven objects exist it exits 0 without changes; if only
+          # some exist it refuses (exit 1) instead of mixing old and new keys. Rotation is an
+          # explicit operator procedure (k8s/README.md, "Rotating relay identities").
           args:
             - |
-              kubectl create configmap private-relay-entry-config -n private-relay \
-                --from-file=entry.toml=/work/entry/entry.toml --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create configmap private-relay-middle-config -n private-relay \
-                --from-file=middle.toml=/work/middle/middle.toml --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create configmap private-relay-exit-config -n private-relay \
-                --from-file=exit.toml=/work/exit/exit.toml --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create configmap private-relay-client-config -n private-relay \
-                --from-file=client.toml=/work/client/client.toml --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create secret generic private-relay-entry-secret -n private-relay \
-                --from-file=private_key_hex=/work/entry/entry.key --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create secret generic private-relay-middle-secret -n private-relay \
-                --from-file=private_key_hex=/work/middle/middle.key --dry-run=client -o yaml | kubectl apply -f -
-              kubectl create secret generic private-relay-exit-secret -n private-relay \
-                --from-file=private_key_hex=/work/exit/exit.key --dry-run=client -o yaml | kubectl apply -f -
+              NS=private-relay
+              CMS="private-relay-entry-config private-relay-middle-config private-relay-exit-config private-relay-client-config"
+              SECRETS="private-relay-entry-secret private-relay-middle-secret private-relay-exit-secret"
+              present=0
+              for o in $CMS; do
+                if [ -n "$(kubectl get configmap "$o" -n "$NS" -o name --ignore-not-found)" ]; then present=$((present+1)); fi
+              done
+              for o in $SECRETS; do
+                if [ -n "$(kubectl get secret "$o" -n "$NS" -o name --ignore-not-found)" ]; then present=$((present+1)); fi
+              done
+              if [ "$present" -eq 7 ]; then
+                echo "relay identities already provisioned (7/7); existing keys left untouched"
+                exit 0
+              fi
+              if [ "$present" -ne 0 ]; then
+                echo "partial identity set ($present/7 objects present); refusing to overwrite. See k8s/README.md 'Rotating relay identities'." >&2
+                exit 1
+              fi
+              for r in entry middle exit; do
+                kubectl create secret generic "private-relay-$r-secret" -n "$NS" \
+                  --from-file=private_key_hex="/work/$r/$r.key"
+              done
+              for r in entry middle exit client; do
+                kubectl create configmap "private-relay-$r-config" -n "$NS" \
+                  --from-file="$r.toml=/work/$r/$r.toml"
+              done
+              echo "relay identities created (3 secrets, 4 configmaps)"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

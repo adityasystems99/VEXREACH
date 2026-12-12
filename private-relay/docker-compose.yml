@@ -18,7 +18,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-keygen
     user: "10001:10001"
     read_only: true
@@ -62,7 +62,7 @@ services:
     pids_limit: 32
 
   demo-dest:
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-dest
     depends_on:
       relay-keygen:
@@ -91,7 +91,7 @@ services:
     pids_limit: 64
 
   relay-exit:
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-exit
     depends_on:
       relay-keygen:
@@ -124,7 +124,7 @@ services:
     pids_limit: 64
 
   relay-middle:
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-middle
     depends_on:
       relay-keygen:
@@ -157,7 +157,7 @@ services:
     pids_limit: 64
 
   relay-entry:
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-entry
     depends_on:
       relay-keygen:
@@ -190,7 +190,7 @@ services:
     pids_limit: 64
 
   relay-client:
-    image: private-relay:v0.1
+    image: ${PRIVATE_RELAY_IMAGE:-private-relay:v0.1}
     container_name: private-relay-client
     profiles: ["client"]
     depends_on:

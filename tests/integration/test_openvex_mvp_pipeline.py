@@ -1,4 +1,6 @@
-"""End-to-end Python MVP integration test: Discovery -> OSV -> AI/Patch -> Reachability -> Attack Path -> OpenVEX."""
+"""End-to-end Python MVP integration test: Discovery -> OSV -> AI/Patch -> Reachability -> Attack
+Path -> OpenVEX.
+"""
 
 from __future__ import annotations
 
@@ -69,7 +71,8 @@ def test_end_to_end_python_mvp_to_validated_openvex_and_history(tmp_path: Path) 
     finally:
         osv_client.close()
 
-    # Patch fixture for CVE-2023-32681 + adversarial mocked LLM proposing requests.get + fake not_affected claim
+    # Patch fixture for CVE-2023-32681 + adversarial mocked LLM proposing requests.get + fake
+    # not_affected claim
     patch_dir = tmp_path / "patches"
     patch_dir.mkdir()
     (patch_dir / "CVE-2023-32681.diff").write_text(
@@ -86,7 +89,10 @@ def test_end_to_end_python_mvp_to_validated_openvex_and_history(tmp_path: Path) 
                         "message": {
                             "content": json.dumps(
                                 {
-                                    "mechanism_summary": "Proxy-Authorization leaked via requests.get -> Session.request",
+                                    "mechanism_summary": (
+                                        "Proxy-Authorization leaked via requests.get -> "
+                                        "Session.request"
+                                    ),
                                     "vex_status": "not_affected",
                                     "candidate_symbols": [
                                         {
@@ -137,7 +143,9 @@ def test_end_to_end_python_mvp_to_validated_openvex_and_history(tmp_path: Path) 
         manifest=reach_bundle.manifest,
     )
 
-    disc_res, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(disc_res)
+    disc_res, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(
+        disc_res
+    )
     store.persist_attack_path_artifacts(artifacts, ap_report)
 
     vex_history = SQLiteVEXStore(settings.storage_path)
@@ -148,7 +156,9 @@ def test_end_to_end_python_mvp_to_validated_openvex_and_history(tmp_path: Path) 
     assert policy_report.schema_valid is True
     assert policy_report.openvex_document.version == 1
     assert artifacts.openvex_path is not None and artifacts.openvex_path.is_file()
-    assert artifacts.policy_evaluation_path is not None and artifacts.policy_evaluation_path.is_file()
+    assert (
+        artifacts.policy_evaluation_path is not None and artifacts.policy_evaluation_path.is_file()
+    )
 
     # Validate emitted OpenVEX JSON-LD directly
     emitted_json = json.loads(artifacts.openvex_path.read_text(encoding="utf-8"))

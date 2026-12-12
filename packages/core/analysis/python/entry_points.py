@@ -42,11 +42,7 @@ class EntryPointDetectionResult:
     def active_entry_point_ids(self) -> list[str]:
         """Return qualified names of resolved entry points ready for graph traversal."""
         return sorted(
-            {
-                ep.qualified_name
-                for ep in self.entry_points
-                if ep.confidence != "unresolved"
-            }
+            {ep.qualified_name for ep in self.entry_points if ep.confidence != "unresolved"}
         )
 
 
@@ -71,7 +67,9 @@ class EntryPointDetector:
         index: RepositoryModuleIndex,
         config: EntryPointConfig | None = None,
     ) -> EntryPointDetectionResult:
-        """Detect explicit user entry points, ``__main__`` blocks, and supported framework routes."""
+        """Detect explicit user entry points, ``__main__`` blocks,
+        and supported framework routes.
+        """
         result = EntryPointDetectionResult()
         seen: set[tuple[str, str]] = set()
 
@@ -210,7 +208,9 @@ class EntryPointDetector:
         # CLI frameworks: Typer and Click
         if attr in {"command", "callback"} or raw_lower.startswith("click."):
             if receiver_type and (
-                "typer" in receiver_type.lower() or base == "click" or "click" in receiver_type.lower()
+                "typer" in receiver_type.lower()
+                or base == "click"
+                or "click" in receiver_type.lower()
             ):
                 source = "typer_command" if "typer" in receiver_type.lower() else "click_command"
                 return EntryPoint(

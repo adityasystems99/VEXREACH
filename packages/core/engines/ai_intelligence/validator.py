@@ -81,7 +81,8 @@ class CandidateSymbolValidator:
                 evidence_ref=primary_ref,
                 notes=(
                     f"Modified symbol in upstream patch '{mod_diff.file_path}' "
-                    f"(change={mod_diff.change_type}, ast_verified={mod_diff.ast_verified_from_source})."
+                    f"(change={mod_diff.change_type}, "
+                    f"ast_verified={mod_diff.ast_verified_from_source})."
                 ),
                 ast_verified_hint=mod_diff.ast_verified_from_source,
                 provider_name=None,
@@ -152,7 +153,9 @@ class CandidateSymbolValidator:
         mod_clean = module.strip()
         qual_clean = qualified_name.strip()
 
-        if not _is_valid_dotted_python_name(mod_clean) or not _is_valid_dotted_python_name(qual_clean):
+        if not _is_valid_dotted_python_name(mod_clean) or not _is_valid_dotted_python_name(
+            qual_clean
+        ):
             return None, RejectedSymbolCandidate(
                 module=mod_clean or "<empty>",
                 qualified_name=qual_clean or "<empty>",

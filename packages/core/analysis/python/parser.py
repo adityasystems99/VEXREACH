@@ -73,9 +73,7 @@ def parse_python_module(discovered_file: DiscoveredPythonFile) -> ParsedPythonMo
                 affected_scope=discovered_file.module_name,
             )
         )
-        return ParsedPythonModule(
-            file=discovered_file, source=source, diagnostics=diagnostics
-        )
+        return ParsedPythonModule(file=discovered_file, source=source, diagnostics=diagnostics)
     except RecursionError:
         diagnostics.append(
             AnalysisDiagnostic(
@@ -87,9 +85,7 @@ def parse_python_module(discovered_file: DiscoveredPythonFile) -> ParsedPythonMo
                 affected_scope=discovered_file.module_name,
             )
         )
-        return ParsedPythonModule(
-            file=discovered_file, source=source, diagnostics=diagnostics
-        )
+        return ParsedPythonModule(file=discovered_file, source=source, diagnostics=diagnostics)
 
     return ParsedPythonModule(
         file=discovered_file,

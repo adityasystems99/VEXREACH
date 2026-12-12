@@ -97,7 +97,7 @@ def test_parser_reports_syntax_error_and_unicode_error_without_crash(tmp_path: P
 
 @pytest.mark.unit
 def test_symbol_extraction_functions_classes_nested_main_and_types(tmp_path: Path) -> None:
-    src = '''\ufefffrom fastapi import FastAPI
+    src = """\ufefffrom fastapi import FastAPI
 
 app = FastAPI()
 
@@ -117,7 +117,7 @@ async def health():
 
 if __name__ == "__main__":
     health()
-'''
+"""
     (tmp_path / "svc.py").write_text(src, encoding="utf-8")
     py_file = PythonSourceDiscovery().discover(tmp_path).files[0]
     parsed = parse_python_module(py_file)

@@ -1,7 +1,7 @@
 """Unit tests for file-backed EvidenceStore persistence and provenance hashing."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -23,10 +23,12 @@ def test_evidence_store_persists_artifacts_and_hashes(tmp_path: Path) -> None:
     store = EvidenceStore(base_output_dir=tmp_path)
     artifacts = store.prepare_artifacts(assessment_id="assess-123")
 
-    artifacts.raw_trivy_vuln_path.write_text('{"SchemaVersion": 2, "Results": []}', encoding="utf-8")
+    artifacts.raw_trivy_vuln_path.write_text(
+        '{"SchemaVersion": 2, "Results": []}', encoding="utf-8"
+    )
     artifacts.sbom_cyclonedx_path.write_text('{"bomFormat": "CycloneDX"}', encoding="utf-8")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = DiscoveryResult(
         assessment_id="assess-123",
         target=AssessmentTarget(target_id="t1", target_path="/tmp/app", created_at=now),

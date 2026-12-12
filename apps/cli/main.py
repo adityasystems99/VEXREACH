@@ -172,7 +172,8 @@ def check_config_command() -> None:
         table.add_row(
             "Go Toolchain",
             "[yellow]NOT FOUND[/yellow]",
-            "Install Go (>=1.22) or set VEXREACH_GO_PATH for Go static reachability & operator builds",
+            "Install Go (>=1.22) or set VEXREACH_GO_PATH for Go static reachability & operator "
+            "builds",
         )
 
     table.add_row("Database Path", "[green]CONFIGURED[/green]", str(settings.storage_path))
@@ -225,9 +226,7 @@ def _render_discovery_summary(result: DiscoveryResult, output_dir: Path | None) 
         ScanStatus.PARTIAL: "yellow",
         ScanStatus.FAILED: "red",
     }[status]
-    console.print(
-        f"\nAssessment status: [{status_style}]{status.value.upper()}[/{status_style}]"
-    )
+    console.print(f"\nAssessment status: [{status_style}]{status.value.upper()}[/{status_style}]")
     if output_dir is not None:
         console.print(f"Evidence directory: {output_dir}")
 
@@ -265,9 +264,7 @@ def _render_intelligence_summary(report: VulnerabilityIntelligenceReport) -> Non
         IntelligenceStatus.NO_FINDINGS: "cyan",
         IntelligenceStatus.FAILED: "red",
     }[status]
-    console.print(
-        f"\nIntelligence status: [{status_style}]{status.value.upper()}[/{status_style}]"
-    )
+    console.print(f"\nIntelligence status: [{status_style}]{status.value.upper()}[/{status_style}]")
     if report.raw_osv_evidence_path:
         console.print(f"Raw OSV evidence: {report.raw_osv_evidence_path}")
 
@@ -304,7 +301,11 @@ def _render_reachability_summary(
     counts = report.state_counts()
     console.print(
         "State counts: "
-        + ", ".join(f"{state}={count}" for state, count in counts.items() if count > 0 or state == ReachabilityState.REACHABLE.value)
+        + ", ".join(
+            f"{state}={count}"
+            for state, count in counts.items()
+            if count > 0 or state == ReachabilityState.REACHABLE.value
+        )
     )
 
     if report.results:
@@ -348,7 +349,8 @@ def _render_reachability_summary(
 
     console.print(
         "\n[dim]Scope note: Static reachability indicates a possible call path within the "
-        "supported Python AST subset; 'no_path_within_supported_subset' does not prove unreachability, "
+        "supported Python AST subset; 'no_path_within_supported_subset' does not prove "
+        "unreachability, "
         "and static paths do not establish runtime execution or exploitability.[/dim]"
     )
     if output_dir is not None:
@@ -370,7 +372,8 @@ def _render_ai_intelligence_summary(report: AIAdvisoryIntelligenceReport) -> Non
     )
     if report.prompt_injections_detected > 0:
         console.print(
-            "[yellow]Security notice: Indirect prompt-injection pattern(s) detected and quarantined.[/yellow]"
+            "[yellow]Security notice: Indirect prompt-injection pattern(s) detected and "
+            "quarantined.[/yellow]"
         )
     if report.analyses:
         table = Table(title="Candidate Vulnerable Symbols Extracted")
@@ -425,17 +428,13 @@ def _render_vex_summary(report: OpenVEXPolicyReport) -> None:
     """Render deterministic OpenVEX 0.2.0 policy summary cleanly."""
     doc = report.openvex_document
     console.print("\n[bold cyan]VEXReach OpenVEX 0.2.0 Policy Assessment[/bold cyan]\n")
-    console.print(
-        f"Document: {doc.id} (v{doc.version}, schema_valid={report.schema_valid})"
-    )
+    console.print(f"Document: {doc.id} (v{doc.version}, schema_valid={report.schema_valid})")
     console.print(
         "Status counts: "
         + ", ".join(f"{status}={count}" for status, count in report.status_counts.items())
     )
     if report.completeness.blocking_gaps:
-        console.print(
-            "[yellow]Completeness blockers preserving conservative uncertainty:[/yellow]"
-        )
+        console.print("[yellow]Completeness blockers preserving conservative uncertainty:[/yellow]")
         for gap in report.completeness.blocking_gaps:
             console.print(f"  - {gap}")
 
@@ -489,7 +488,8 @@ def _render_risk_summary(report: RiskIntelligenceReport) -> None:
             )
         console.print(table)
     console.print(
-        "\n[dim]Note: Contextual risk scores rank remediation priority; exploitability_established remains False unless verified separately.[/dim]"
+        "\n[dim]Note: Contextual risk scores rank remediation priority; "
+        "exploitability_established remains False unless verified separately.[/dim]"
     )
 
 
@@ -642,7 +642,9 @@ def scan_command(
     """Run Discovery Engine against a local directory/repository to generate SBOM and CVE report."""
     fmt = output_format.strip().lower()
     if fmt not in {"table", "text", "json"}:
-        raise typer.BadParameter("Format must be 'table', 'text', or 'json'.", param_hint="--format")
+        raise typer.BadParameter(
+            "Format must be 'table', 'text', or 'json'.", param_hint="--format"
+        )
 
     settings = get_settings()
     ctx_obj = ctx.obj or {}
@@ -746,9 +748,9 @@ def scan_command(
             reach_store.persist_assessment(artifacts=artifacts, result=result)
 
     if attack_paths:
-        result, ap_report = AttackPathOrchestrator(
-            settings=settings
-        ).analyze_discovery_result(result, target_path=target)
+        result, ap_report = AttackPathOrchestrator(settings=settings).analyze_discovery_result(
+            result, target_path=target
+        )
         if artifacts is not None:
             ap_store = EvidenceStore(artifacts.assessment_dir.parent)
             ap_store.persist_attack_path_artifacts(artifacts, ap_report)
@@ -762,9 +764,7 @@ def scan_command(
                 kev_file=kev_file,
                 fetch_remote=False,
             )
-        result, risk_report = RiskIntelligenceOrchestrator().evaluate(
-            result, threat_snapshot=snap
-        )
+        result, risk_report = RiskIntelligenceOrchestrator().evaluate(result, threat_snapshot=snap)
         if artifacts is not None:
             risk_store = EvidenceStore(artifacts.assessment_dir.parent)
             risk_store.persist_risk_artifacts(artifacts, risk_report)
@@ -772,9 +772,7 @@ def scan_command(
 
     if emit_vex:
         vex_store = (
-            EvidenceStore(artifacts.assessment_dir.parent)
-            if artifacts is not None
-            else None
+            EvidenceStore(artifacts.assessment_dir.parent) if artifacts is not None else None
         )
         result, _ = OpenVEXOrchestrator(
             settings=settings,
@@ -850,7 +848,9 @@ def intelligence_command(
     """Inspect or enrich vulnerability intelligence for a stored Discovery assessment."""
     fmt = output_format.strip().lower()
     if fmt not in {"table", "text", "json"}:
-        raise typer.BadParameter("Format must be 'table', 'text', or 'json'.", param_hint="--format")
+        raise typer.BadParameter(
+            "Format must be 'table', 'text', or 'json'.", param_hint="--format"
+        )
 
     settings = get_settings()
     if fmt == "json":
@@ -924,7 +924,10 @@ def analyze_command(
         typer.Option(
             "--output",
             "-o",
-            help="Directory to write reachability-analysis.json, call-graph.json, and provenance.json",
+            help=(
+                "Directory to write reachability-analysis.json, call-graph.json, and "
+                "provenance.json"
+            ),
         ),
     ] = None,
     output_format: Annotated[
@@ -1020,9 +1023,7 @@ def analyze_command(
     if fmt == "json":
         typer.echo(bundle.report.model_dump_json(indent=2))
     else:
-        _render_reachability_summary(
-            bundle.report, output_dir.resolve() if output_dir else None
-        )
+        _render_reachability_summary(bundle.report, output_dir.resolve() if output_dir else None)
 
 
 @app.command("extract-symbols")
@@ -1045,7 +1046,9 @@ def extract_symbols_command(
     ] = None,
     fetch_patches: Annotated[
         bool,
-        typer.Option("--fetch-patches", help="Allow fetching allowlisted GitHub HTTPS commit diffs"),
+        typer.Option(
+            "--fetch-patches", help="Allow fetching allowlisted GitHub HTTPS commit diffs"
+        ),
     ] = False,
     output_format: Annotated[
         str,
@@ -1055,7 +1058,9 @@ def extract_symbols_command(
     """Extract and deterministically validate candidate vulnerable symbols for an assessment."""
     fmt = output_format.strip().lower()
     if fmt not in {"table", "text", "json"}:
-        raise typer.BadParameter("Format must be 'table', 'text', or 'json'.", param_hint="--format")
+        raise typer.BadParameter(
+            "Format must be 'table', 'text', or 'json'.", param_hint="--format"
+        )
 
     settings = get_settings()
     if fmt == "json":
@@ -1110,7 +1115,9 @@ def attack_paths_command(
     """Analyze ingress exposure, barriers, and conservative taint along reachable Python paths."""
     fmt = output_format.strip().lower()
     if fmt not in {"table", "text", "json"}:
-        raise typer.BadParameter("Format must be 'table', 'text', or 'json'.", param_hint="--format")
+        raise typer.BadParameter(
+            "Format must be 'table', 'text', or 'json'.", param_hint="--format"
+        )
 
     settings = get_settings()
     if fmt == "json":
@@ -1147,11 +1154,15 @@ def vex_command(
     ] = None,
     output_format: Annotated[
         str,
-        typer.Option("--format", "-f", help="Output format: table, text, json (pure OpenVEX), or policy-json"),
+        typer.Option(
+            "--format", "-f", help="Output format: table, text, json (pure OpenVEX), or policy-json"
+        ),
     ] = "table",
     history: Annotated[
         bool,
-        typer.Option("--history", help="Display historical OpenVEX document revisions for this target"),
+        typer.Option(
+            "--history", help="Display historical OpenVEX document revisions for this target"
+        ),
     ] = False,
 ) -> None:
     """Evaluate deterministic policies and emit or inspect OpenVEX 0.2.0 statements."""
@@ -1184,7 +1195,8 @@ def vex_command(
         console.print(f"[bold]OpenVEX History for:[/bold] {result.target.target_path}")
         for rev in revisions:
             console.print(
-                f"  v{rev['version']} | {rev['document_id']} | sha256={rev['content_sha256'][:12]} | counts={rev['status_counts']}"
+                f"  v{rev['version']} | {rev['document_id']} | "
+                f"sha256={rev['content_sha256'][:12]} | counts={rev['status_counts']}"
             )
         return
 
@@ -1240,7 +1252,9 @@ def risk_command(
     """Compute explainable contextual Risk Intelligence for a stored assessment."""
     fmt = output_format.strip().lower()
     if fmt not in {"table", "text", "json"}:
-        raise typer.BadParameter("Format must be 'table', 'text', or 'json'.", param_hint="--format")
+        raise typer.BadParameter(
+            "Format must be 'table', 'text', or 'json'.", param_hint="--format"
+        )
     crit = criticality.strip().lower()
     if crit not in {"critical", "high", "medium", "low"}:
         raise typer.BadParameter("criticality must be critical, high, medium, or low.")
@@ -1278,6 +1292,128 @@ def risk_command(
         typer.echo(report.model_dump_json(indent=2))
     else:
         _render_risk_summary(report)
+
+
+# --------------------------------------------------------------------------- evidence signing
+evidence_app = typer.Typer(
+    help="Sign and verify assessment evidence (DSSE envelopes, Ed25519).", no_args_is_help=True
+)
+app.add_typer(evidence_app, name="evidence")
+
+
+@evidence_app.command("keygen")
+def evidence_keygen_command(
+    out_dir: Annotated[Path, typer.Option("--out-dir", help="Directory OUTSIDE the repository")],
+    name: Annotated[str, typer.Option("--name")] = "vexreach-evidence",
+    allow_inside_git: Annotated[bool, typer.Option("--allow-inside-git")] = False,
+) -> None:
+    """Generate an Ed25519 signing key and a trust-store file containing its public key.
+
+    Set VEXREACH_SIGNING_KEY_PASSPHRASE to encrypt the private key at rest.
+    """
+    import json as _json
+
+    from packages.core.evidence import SigningError, TrustStore, generate_signing_key
+
+    try:
+        priv, pub, keyid = generate_signing_key(
+            out_dir, name=name, allow_inside_git=allow_inside_git
+        )
+    except (SigningError, FileExistsError) as err:
+        err_console.print(f"[red]keygen refused:[/red] {err}")
+        raise typer.Exit(code=1) from err
+    trust_path = pub.with_name(f"{name}.trust.json")
+    entry = TrustStore.entry_for(pub.read_text(encoding="ascii"))
+    trust_path.write_text(_json.dumps({"version": 1, "keys": [entry]}, indent=2), encoding="utf-8")
+    console.print(f"Private key (keep secret, never commit): {priv}")
+    console.print(f"Public key: {pub}")
+    console.print(f"Trust store: {trust_path}")
+    console.print(f"Key id: {keyid}")
+
+
+@evidence_app.command("sign")
+def evidence_sign_command(
+    evidence_dir: Annotated[Path, typer.Argument(help="Assessment evidence directory")],
+    key: Annotated[Path, typer.Option("--key", help="Ed25519 private key (PEM)")],
+    source: Annotated[
+        Path | None,
+        typer.Option("--source", help="Analyzed source tree (Git commit and dirty state)"),
+    ] = None,
+    assessment_id: Annotated[str | None, typer.Option("--assessment-id")] = None,
+) -> None:
+    """Write evidence-manifest.dsse.json covering every file in EVIDENCE_DIR."""
+    from packages.core.evidence import (
+        ENVELOPE_FILENAME,
+        SigningError,
+        build_evidence_manifest,
+        load_private_key,
+        sign_manifest,
+        write_envelope,
+    )
+
+    if (evidence_dir / ENVELOPE_FILENAME).exists():
+        err_console.print(f"[red]{ENVELOPE_FILENAME} already exists; refusing to overwrite.[/red]")
+        raise typer.Exit(code=1)
+    try:
+        private_key = load_private_key(key)
+        manifest = build_evidence_manifest(
+            evidence_dir, assessment_id=assessment_id, source_path=source
+        )
+    except (SigningError, OSError, ValueError) as err:
+        err_console.print(f"[red]signing failed:[/red] {err}")
+        raise typer.Exit(code=1) from err
+    path = write_envelope(evidence_dir, sign_manifest(manifest, private_key))
+    git = manifest["subject"]["git"]
+    console.print(f"Signed {len(manifest['artifacts'])} artifacts -> {path}")
+    console.print(f"Source commit: {git['commit']}  dirty: {git['dirty']}  ({git['detection']})")
+    if git["dirty"] is not False:
+        console.print(
+            "[yellow]Warning: source tree is dirty or its state is unknown; "
+            "recorded as such.[/yellow]"
+        )
+
+
+@evidence_app.command("verify")
+def evidence_verify_command(
+    evidence_dir: Annotated[Path, typer.Argument(help="Assessment evidence directory")],
+    trust_store: Annotated[Path, typer.Option("--trust-store", help="Trusted public keys (JSON)")],
+    expected_assessment_id: Annotated[str | None, typer.Option("--expected-assessment-id")] = None,
+    expected_commit: Annotated[str | None, typer.Option("--expected-commit")] = None,
+    require_clean_source: Annotated[bool, typer.Option("--require-clean-source")] = False,
+    allow_unlisted_files: Annotated[bool, typer.Option("--allow-unlisted-files")] = False,
+    fmt: Annotated[str, typer.Option("--format", help="text|json")] = "text",
+) -> None:
+    """Verify signature, trust, manifest version, subject binding and artifact digests.
+
+    Exit code 0 only when the status is 'verified'.
+    """
+    import json as _json
+
+    from packages.core.evidence import TrustStore, verify_evidence_directory
+
+    try:
+        store = TrustStore.load(trust_store)
+    except (OSError, ValueError, KeyError) as err:
+        err_console.print(f"[red]cannot load trust store:[/red] {err}")
+        raise typer.Exit(code=2) from err
+    result = verify_evidence_directory(
+        evidence_dir,
+        store,
+        expected_assessment_id=expected_assessment_id,
+        expected_commit=expected_commit,
+        require_clean_source=require_clean_source,
+        allow_unlisted_files=allow_unlisted_files,
+    )
+    if fmt == "json":
+        typer.echo(_json.dumps(result.to_dict(), indent=2))
+    else:
+        colour = "green" if result.verified else "red"
+        console.print(f"[{colour}]signature verification: {result.status.value}[/{colour}]")
+        if result.keyid:
+            console.print(f"signing key: {result.keyid}")
+        for problem in result.problems:
+            console.print(f"  - {problem}")
+    raise typer.Exit(code=0 if result.verified else 1)
 
 
 if __name__ == "__main__":

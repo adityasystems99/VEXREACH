@@ -1,6 +1,6 @@
 """Canonical Pydantic domain models for the VEXReach Vulnerability Intelligence Engine."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Literal
 
@@ -9,7 +9,7 @@ from pydantic import Field
 from packages.core.models.base import VEXReachBaseModel
 
 
-class IntelligenceStatus(str, Enum):
+class IntelligenceStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Enrichment status for a vulnerability finding or overall intelligence report."""
 
     ENRICHED = "enriched"
@@ -18,7 +18,7 @@ class IntelligenceStatus(str, Enum):
     NO_FINDINGS = "no_findings"
 
 
-class CorrelationOutcome(str, Enum):
+class CorrelationOutcome(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Explicit correlation classification between scanner findings and authoritative advisories."""
 
     EXACT_IDENTIFIER_MATCH = "exact_identifier_match"
@@ -29,7 +29,7 @@ class CorrelationOutcome(str, Enum):
     NO_MATCH = "no_match"
 
 
-class VersionMatchStatus(str, Enum):
+class VersionMatchStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Three-valued version range evaluation result preserving uncertainty."""
 
     AFFECTED = "affected"
@@ -37,7 +37,7 @@ class VersionMatchStatus(str, Enum):
     UNKNOWN = "unknown"
 
 
-class OSVRangeType(str, Enum):
+class OSVRangeType(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Documented OSV affected version range schemes."""
 
     SEMVER = "SEMVER"
@@ -104,7 +104,7 @@ class AdvisoryRecord(VEXReachBaseModel):
     source: str = Field(default="osv", min_length=1)
     source_url: str | None = Field(default=None)
     retrieved_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     from_cache: bool = Field(default=False)
     raw_source_metadata: dict[str, Any] = Field(default_factory=dict)
@@ -164,7 +164,7 @@ class VulnerabilityIntelligence(VEXReachBaseModel):
     source_records: list[str] = Field(default_factory=list)
     intelligence_status: IntelligenceStatus
     retrieved_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     data_quality_warnings: list[str] = Field(default_factory=list)
 
@@ -175,7 +175,7 @@ class VulnerabilityIntelligenceReport(VEXReachBaseModel):
     assessment_id: str = Field(..., min_length=1)
     intelligence_status: IntelligenceStatus
     retrieved_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
     findings_discovered: int = Field(default=0, ge=0)
     advisories_retrieved: int = Field(default=0, ge=0)

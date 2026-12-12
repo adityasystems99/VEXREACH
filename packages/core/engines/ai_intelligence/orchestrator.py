@@ -25,7 +25,6 @@ from packages.core.models.ai_intelligence import (
     AIAdvisoryVulnerabilityAnalysis,
     ParsedPatchRecord,
     PatchFetchStatus,
-    PromptInjectionSignal,
 )
 from packages.core.models.discovery import DiscoveryResult
 from packages.core.models.reachability import (
@@ -89,7 +88,7 @@ class AISecurityIntelligenceOrchestrator:
         )
         self._validator = CandidateSymbolValidator(self._dep_resolver)
 
-    def __enter__(self) -> "AISecurityIntelligenceOrchestrator":
+    def __enter__(self) -> AISecurityIntelligenceOrchestrator:
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -107,7 +106,8 @@ class AISecurityIntelligenceOrchestrator:
         *,
         local_patches_by_vuln: dict[str, list[Path]] | None = None,
         patch_dir: Path | None = None,
-        before_after_sources_by_vuln: dict[str, dict[str, tuple[str | None, str | None]]] | None = None,
+        before_after_sources_by_vuln: dict[str, dict[str, tuple[str | None, str | None]]]
+        | None = None,
         fetch_remote_patches: bool = False,
     ) -> tuple[DiscoveryResult, AIAdvisoryIntelligenceReport, list[dict[str, Any]]]:
         """Run AI + patch intelligence across discovered Python vulnerabilities.
@@ -153,7 +153,9 @@ class AISecurityIntelligenceOrchestrator:
 
             # Collect patch diffs (local fixtures/files + optional allowlisted remote patches)
             patch_results: list[PatchFetchResult] = []
-            candidate_local_files: list[Path] = list((local_patches_by_vuln or {}).get(vuln.vulnerability_id, []))
+            candidate_local_files: list[Path] = list(
+                (local_patches_by_vuln or {}).get(vuln.vulnerability_id, [])
+            )
             if patch_dir is not None and patch_dir.is_dir():
                 for ext in (".diff", ".patch"):
                     matched_path = patch_dir / f"{vuln.vulnerability_id}{ext}"
@@ -234,18 +236,17 @@ class AISecurityIntelligenceOrchestrator:
 
             # Quarantine untrusted advisory + diff text before sending to LLM
             diff_text_combined = "\n".join(combined_diff_parts)
-            sys_prompt, user_prompt, injection_signals = (
-                self._sanitizer.build_quarantined_prompt(
-                    vulnerability_id=vuln.vulnerability_id,
-                    package_name=pkg_name,
-                    ecosystem=ecosystem,
-                    advisory_text=advisory_text,
-                    diff_excerpt=diff_text_combined,
-                )
+            sys_prompt, user_prompt, injection_signals = self._sanitizer.build_quarantined_prompt(
+                vulnerability_id=vuln.vulnerability_id,
+                package_name=pkg_name,
+                ecosystem=ecosystem,
+                advisory_text=advisory_text,
+                diff_excerpt=diff_text_combined,
             )
             if injection_signals:
                 vuln_warnings.append(
-                    f"Detected {len(injection_signals)} prompt-injection pattern(s) in untrusted advisory/patch content."
+                    f"Detected {len(injection_signals)} prompt-injection pattern(s) in untrusted "
+                    f"advisory/patch content."
                 )
 
             llm_resp = self._llm.analyze_structured(
@@ -279,11 +280,13 @@ class AISecurityIntelligenceOrchestrator:
                 for s in val_result.accepted
             ):
                 confidence_notes.append(
-                    "One or more candidate symbols verified deterministically against dependency/patch AST."
+                    "One or more candidate symbols verified deterministically against "
+                    "dependency/patch AST."
                 )
             elif val_result.accepted:
                 confidence_notes.append(
-                    "Candidate symbols have not yet been verified against installed dependency source AST."
+                    "Candidate symbols have not yet been verified against installed dependency "
+                    "source AST."
                 )
 
             total_accepted += len(val_result.accepted)
@@ -318,6 +321,11 @@ class AISecurityIntelligenceOrchestrator:
                         import_names=import_roots,
                     ),
                     symbols=val_result.accepted,
+                    # Automatically generated candidates are never a complete assertion: a
+                    # patch/LLM can miss vulnerable symbols. Only a human-curated manifest may
+                    # declare coverage="complete", which the OpenVEX policy requires before
+                    # emitting not_affected.
+                    coverage="unknown",
                 )
             )
 
@@ -336,7 +344,8 @@ class AISecurityIntelligenceOrchestrator:
         )
         updated_discovery = discovery_result.model_copy(update={"ai_intelligence": report})
         logger.info(
-            "AI Security Intelligence processed %d Python vulns: accepted=%d, rejected=%d, injections=%d",
+            "AI Security Intelligence processed %d Python vulns: accepted=%d, rejected=%d, "
+            "injections=%d",
             len(analyses),
             total_accepted,
             total_rejected,

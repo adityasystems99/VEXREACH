@@ -9,7 +9,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -148,11 +148,12 @@ class AuditLogger:
             conn.execute(
                 """
                 INSERT INTO audit_logs (
-                    timestamp, actor_id, actor_role, action, resource, status_code, request_id, detail
+                    timestamp, actor_id, actor_role, action, resource,
+                    status_code, request_id, detail
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    datetime.now(timezone.utc).isoformat(),
+                    datetime.now(UTC).isoformat(),
                     principal.actor_id,
                     principal.role,
                     action,
@@ -168,7 +169,8 @@ class AuditLogger:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
                 """
-                SELECT id, timestamp, actor_id, actor_role, action, resource, status_code, request_id, detail
+                SELECT id, timestamp, actor_id, actor_role, action, resource,
+                    status_code, request_id, detail
                 FROM audit_logs ORDER BY id DESC LIMIT ?
                 """,
                 (max(1, min(limit, 500)),),

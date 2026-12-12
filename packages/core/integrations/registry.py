@@ -9,7 +9,6 @@ import os
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, Protocol
@@ -22,7 +21,7 @@ from packages.core.config.settings import Settings, get_settings
 from packages.core.models.base import VEXReachBaseModel
 
 
-class IntegrationCategory(str, Enum):
+class IntegrationCategory(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Supported backend plugin/integration adapter categories."""
 
     SCANNER = "scanner"
@@ -96,9 +95,7 @@ class WebhookNotificationSink:
         body = json.dumps(payload, sort_keys=True).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.signing_secret:
-            sig = hmac.new(
-                self.signing_secret.encode("utf-8"), body, hashlib.sha256
-            ).hexdigest()
+            sig = hmac.new(self.signing_secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
             headers["X-VEXReach-Signature-256"] = f"sha256={sig}"
 
         if self.http_client is not None:
@@ -153,7 +150,9 @@ class IntegrationRegistry:
                 auth_configured=True,
                 is_local=True,
                 capabilities=["filesystem_sbom", "filesystem_vuln_scan"],
-                permission_boundary="Read-only target directory inspection; shell=False; bounded output.",
+                permission_boundary=(
+                    "Read-only target directory inspection; shell=False; bounded output."
+                ),
                 missing_requirements=[]
                 if trivy_found
                 else [f"Binary '{cfg.trivy_path}' not found on host PATH."],
@@ -171,14 +170,20 @@ class IntegrationRegistry:
                 auth_configured=True,
                 is_local=True,
                 capabilities=["go_ast_call_graph", "go_mod_analysis", "entry_point_reachability"],
-                permission_boundary="Read-only Go source AST parsing via shell=False subprocess; zero target code execution.",
+                permission_boundary=(
+                    "Read-only Go source AST parsing via shell=False subprocess; zero target code "
+                    "execution."
+                ),
                 missing_requirements=[]
                 if (
                     (cfg.go_analyzer_binary_path and Path(cfg.go_analyzer_binary_path).is_file())
                     or shutil.which(cfg.go_path)
                     or (os.name == "nt" and Path(r"C:\Program Files\Go\bin\go.exe").is_file())
                 )
-                else [f"Go compiler '{cfg.go_path}' not found on host PATH and no precompiled analyzer configured."],
+                else [
+                    f"Go compiler '{cfg.go_path}' not found on host PATH and no precompiled "
+                    f"analyzer configured."
+                ],
             ),
             IntegrationDescriptor(
                 integration_id="osv_dev",
@@ -189,7 +194,10 @@ class IntegrationRegistry:
                 auth_configured=True,
                 is_local=False,
                 capabilities=["batch_query", "advisory_lookup", "sqlite_cache"],
-                permission_boundary="Unauthenticated HTTPS read-only queries to api.osv.dev; untrusted response schema validation.",
+                permission_boundary=(
+                    "Unauthenticated HTTPS read-only queries to api.osv.dev; untrusted response "
+                    "schema validation."
+                ),
             ),
             IntegrationDescriptor(
                 integration_id="epss_and_kev",
@@ -200,7 +208,9 @@ class IntegrationRegistry:
                 auth_configured=True,
                 is_local=False,
                 capabilities=["epss_scores", "kev_catalog", "offline_snapshot"],
-                permission_boundary="Read-only HTTPS feeds or local JSON files; never assigns exploitability.",
+                permission_boundary=(
+                    "Read-only HTTPS feeds or local JSON files; never assigns exploitability."
+                ),
             ),
             IntegrationDescriptor(
                 integration_id="github_patch_diff",
@@ -210,18 +220,26 @@ class IntegrationRegistry:
                 configured=True,
                 auth_configured=True,
                 capabilities=["allowlisted_https_diff", "local_diff_files", "ast_hunk_diff"],
-                permission_boundary="HTTPS host allowlist + SSRF private IP block + size caps; never runs git clone hooks.",
+                permission_boundary=(
+                    "HTTPS host allowlist + SSRF private IP block + size caps; never runs git "
+                    "clone hooks."
+                ),
             ),
             IntegrationDescriptor(
                 integration_id=f"llm:{cfg.llm_provider}",
                 name=f"LLM Adapter ({cfg.llm_provider})",
                 category=IntegrationCategory.LLM_PROVIDER,
                 enabled=cfg.llm_provider not in {"disabled"},
-                configured=(cfg.llm_provider in {"disabled", "heuristic", "ollama"}) or llm_key_present,
-                auth_configured=llm_key_present or cfg.llm_provider in {"disabled", "heuristic", "ollama"},
+                configured=(cfg.llm_provider in {"disabled", "heuristic", "ollama"})
+                or llm_key_present,
+                auth_configured=llm_key_present
+                or cfg.llm_provider in {"disabled", "heuristic", "ollama"},
                 is_local=cfg.llm_provider in {"disabled", "heuristic", "ollama"},
                 capabilities=["quarantined_advisory_summary", "unverified_symbol_proposals"],
-                permission_boundary="Zero shell/filesystem access; untrusted prompt quarantine; disallowed security status stripping.",
+                permission_boundary=(
+                    "Zero shell/filesystem access; untrusted prompt quarantine; disallowed "
+                    "security status stripping."
+                ),
                 missing_requirements=llm_missing,
             ),
             IntegrationDescriptor(
@@ -233,10 +251,16 @@ class IntegrationRegistry:
                 auth_configured=bool(cfg.kubeconfig_path),
                 is_local=False,
                 capabilities=["namespace_job_manifests", "vulnerability_assessment_crd"],
-                permission_boundary=f"Optional externally configured kubeconfig/in-cluster SA scoped to namespace '{cfg.kubernetes_namespace}'.",
+                permission_boundary=(
+                    f"Optional externally configured kubeconfig/in-cluster SA scoped to namespace "
+                    f"'{cfg.kubernetes_namespace}'."
+                ),
                 missing_requirements=[]
                 if cfg.kubernetes_enabled
-                else ["Disabled by default (VEXREACH_KUBERNETES_ENABLED=false); standalone CLI/API works without cluster."],
+                else [
+                    "Disabled by default (VEXREACH_KUBERNETES_ENABLED=false); standalone CLI/API "
+                    "works without cluster."
+                ],
             ),
         ]
         for key in sorted(self._custom_descriptors):

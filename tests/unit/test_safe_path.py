@@ -1,7 +1,9 @@
 """Unit tests for safe path resolution and path traversal security."""
 
 from pathlib import Path
+
 import pytest
+
 from packages.core.utils.safe_path import (
     PathTraversalError,
     calculate_file_sha256,
@@ -22,7 +24,9 @@ def test_safe_resolve_valid_path(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_path_traversal_detection(tmp_path: Path) -> None:
-    """Verify that an untrusted path attempting to escape base directory raises PathTraversalError."""
+    """Verify that an untrusted path attempting to escape base
+    directory raises PathTraversalError.
+    """
     base_dir = tmp_path / "sandbox"
     base_dir.mkdir()
 

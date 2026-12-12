@@ -1,0 +1,11 @@
+# cargo-audit configuration (mirrors [advisories] in deny.toml).
+[advisories]
+ignore = [
+    # RUSTSEC-2026-0620 (curve25519-dalek 4.1.3, AVX-512 backend arithmetic bug).
+    # Affects 4.0.0-4.1.3 only when compiled with a NIGHTLY compiler and run on an
+    # avx512ifma/avx512vl CPU. Private Relay is pinned to stable 1.93.1 via
+    # rust-toolchain.toml and the Dockerfile builder image, and only uses x-only X25519
+    # (via snow), which the advisory states is unaffected. snow 0.9.x requires
+    # curve25519-dalek ^4; revisit when a snow release supports curve25519-dalek >= 5.1.
+    "RUSTSEC-2026-0620",
+]

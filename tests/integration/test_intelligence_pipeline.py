@@ -1,6 +1,7 @@
 """Integration and regression tests for the VEXReach Vulnerability Intelligence Engine."""
 
 import json
+from datetime import UTC
 from pathlib import Path
 
 import httpx
@@ -66,7 +67,11 @@ def _build_mock_osv_transport(
                     results.append({"vulns": stubs})
                 elif "urllib3" in purl or name == "urllib3":
                     results.append(
-                        {"vulns": [{"id": "GHSA-g4mx-q9vg-27p4", "modified": "2026-10-03T10:00:00Z"}]}
+                        {
+                            "vulns": [
+                                {"id": "GHSA-g4mx-q9vg-27p4", "modified": "2026-10-03T10:00:00Z"}
+                            ]
+                        }
                     )
                 elif "pyyaml" in purl.lower() or name.lower() == "pyyaml":
                     results.append(
@@ -90,7 +95,9 @@ def _build_mock_osv_transport(
 
 @pytest.mark.integration
 def test_discovery_to_intelligence_enrichment_and_caching(tmp_path: Path) -> None:
-    """Verify full enrichment pipeline, conflict preservation, raw OSV storage, and SQLite caching."""
+    """Verify full enrichment pipeline, conflict preservation, raw
+    OSV storage, and SQLite caching.
+    """
     settings = Settings(
         storage_path=tmp_path / "vexreach.db",
         default_output_dir=tmp_path / "assessments",
@@ -141,9 +148,14 @@ def test_discovery_to_intelligence_enrichment_and_caching(tmp_path: Path) -> Non
     assert counters["querybatch"] == 1
 
     by_vid = {v.vulnerability_id: v for v in intel.vulnerabilities}
-    assert by_vid["CVE-2023-32681"].overall_correlation == CorrelationOutcome.AUTHORITATIVE_ALIAS_MATCH
+    assert (
+        by_vid["CVE-2023-32681"].overall_correlation == CorrelationOutcome.AUTHORITATIVE_ALIAS_MATCH
+    )
     assert by_vid["CVE-2023-32681"].overall_version_status == VersionMatchStatus.AFFECTED
-    assert "GHSA-j8r2-6x86-q33q" in by_vid["CVE-2023-32681"].source_records or len(by_vid["CVE-2023-32681"].advisories) == 2
+    assert (
+        "GHSA-j8r2-6x86-q33q" in by_vid["CVE-2023-32681"].source_records
+        or len(by_vid["CVE-2023-32681"].advisories) == 2
+    )
 
     # Multi-branch fixed versions preserved (not flattened!)
     assert by_vid["CVE-2023-45803"].fixed_versions == ["1.26.18", "2.0.7"]
@@ -176,7 +188,9 @@ def test_discovery_to_intelligence_enrichment_and_caching(tmp_path: Path) -> Non
 
 @pytest.mark.integration
 def test_osv_package_version_discovery_when_trivy_found_zero_vulns(tmp_path: Path) -> None:
-    """When Trivy reports 0 vulns but OSV batch returns an affected advisory, surface PACKAGE_VERSION_MATCH."""
+    """When Trivy reports 0 vulns but OSV batch returns an affected advisory, surface
+    PACKAGE_VERSION_MATCH.
+    """
     settings = Settings(
         storage_path=tmp_path / "vexreach.db",
         default_output_dir=tmp_path / "assessments",
@@ -199,7 +213,8 @@ def test_osv_package_version_discovery_when_trivy_found_zero_vulns(tmp_path: Pat
     ).enrich(disc_res, artifacts=artifacts)
 
     assert enriched.intelligence is not None
-    # Trivy reported 0 findings, OSV discovered requests (2 CVEs) + urllib3 (1 CVE); PyYAML 5.4.1 is NOT_AFFECTED so filtered out
+    # Trivy reported 0 findings, OSV discovered requests (2 CVEs) + urllib3 (1 CVE); PyYAML 5.4.1 is
+    # NOT_AFFECTED so filtered out
     assert enriched.intelligence.findings_discovered == 0
     assert len(enriched.intelligence.vulnerabilities) == 3
     assert all(
@@ -316,8 +331,10 @@ def test_cli_scan_enrich_and_intelligence_lookup_commands(
 @pytest.mark.integration
 @pytest.mark.osv_live
 def test_live_osv_api_query_if_network_available() -> None:
-    """Verify real api.osv.dev/v1 contracts against requests@2.28.1; skips cleanly if offline/sandboxed."""
-    from datetime import datetime, timezone
+    """Verify real api.osv.dev/v1 contracts against requests@2.28.1; skips cleanly if
+    offline/sandboxed.
+    """
+    from datetime import datetime
 
     from packages.core.engines.intelligence.version_ranges import VersionRangeEvaluator
     from packages.core.integrations.osv.mapper import map_osv_to_advisory
@@ -338,7 +355,7 @@ def test_live_osv_api_query_if_network_available() -> None:
     assert "CVE-2023-32681" in vuln.aliases
     assert "affected" in raw
 
-    advisory = map_osv_to_advisory(vuln, retrieved_at=datetime.now(timezone.utc))
+    advisory = map_osv_to_advisory(vuln, retrieved_at=datetime.now(UTC))
     assert advisory.affected_ranges
     eval_res = VersionRangeEvaluator().evaluate_range(
         advisory_id=advisory.advisory_id,

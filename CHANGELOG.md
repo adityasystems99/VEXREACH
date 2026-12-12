@@ -2,6 +2,27 @@
 
 All notable backend engineering milestones for **VEXReach** are documented in this file.
 
+## [Unreleased] - 2026-12-11 (`feat/vexreach-integrated-hardening`)
+
+### Added (Phase 2)
+- Signed evidence: `vexreach evidence keygen|sign|verify` with DSSE/Ed25519 manifests and trust-store rotation (ADR-007).
+- Runtime evidence identity validation, bounded collection and coverage status.
+- OpenVEX policy reports record `policy_id`/`policy_version` (2.0.0).
+
+### Security (Phase 2)
+- Relay runtime image applies Debian security updates (51 fixable image CVEs to 0).
+- Go toolchain 1.27.5 (GO-2026-7038); Python security floors from pip-audit.
+
+### Security
+- OpenVEX `not_affected` now additionally requires a manifest entry with `coverage: "complete"`, a matching candidate count, trusted non-AI verified/high-confidence candidates, and correlated advisory intelligence for the finding.
+- Static path search is ancestor-pruned and step/time bounded; exhaustion yields `analysis_incomplete`.
+- Patch fetcher: at most one redirect, HTTP 200 only, total deadline, declared-size check; GitHub `patch-diff` host allowlisted.
+- AI-generated symbol manifests are always `coverage: "unknown"`.
+
+### Added
+- `AGENTS.md` / `CLAUDE.md`; CI workflow `private-relay.yml`; SHA-pinned actions and gitleaks.
+- Report: `docs/reports/2026-12-11-INTEGRATED_HARDENING_REPORT.md`.
+
 ## [0.1.0-dev] - Current Backend Platform Milestone (`feat/ai-security-intelligence`)
 
 ### Added

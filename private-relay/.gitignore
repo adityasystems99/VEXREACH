@@ -5,3 +5,8 @@ demo/logs/
 k8s/generated/
 *.pid
 *.key
+
+# Locally generated Kubernetes secrets / credentials
+k8s/*.secret.yaml
+*.env
+evidence/

@@ -1,6 +1,7 @@
 """Unit tests for configuration and settings loading."""
 
 import pytest
+
 from packages.core.config.settings import Settings, get_settings
 
 

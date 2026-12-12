@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -24,8 +24,8 @@ def _parse_utc(raw: str) -> datetime | None:
     try:
         dt = datetime.fromisoformat(raw)
         if dt.tzinfo is None:
-            return dt.replace(tzinfo=timezone.utc)
-        return dt.astimezone(timezone.utc)
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
     except ValueError:
         return None
 
@@ -76,11 +76,13 @@ class SQLiteAdvisoryCache:
         force_refresh: bool = False,
         now: datetime | None = None,
     ) -> tuple[OSVVulnerability, dict[str, Any], datetime] | None:
-        """Retrieve a cached OSV advisory if valid, unexpired, untampered, and matching modified_at."""
+        """Retrieve a cached OSV advisory if valid, unexpired,
+        untampered, and matching modified_at.
+        """
         if force_refresh or self.ttl_seconds == 0:
             return None
 
-        current_time = now or datetime.now(timezone.utc)
+        current_time = now or datetime.now(UTC)
         with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT advisory_id, modified_at, retrieved_at, raw_json, sha256 "
@@ -130,7 +132,7 @@ class SQLiteAdvisoryCache:
         retrieved_at: datetime | None = None,
     ) -> None:
         """Persist raw OSV advisory JSON and integrity hash into SQLite cache."""
-        ts = retrieved_at or datetime.now(timezone.utc)
+        ts = retrieved_at or datetime.now(UTC)
         serialized = json.dumps(raw_payload, separators=(",", ":"), sort_keys=True)
         digest = _sha256_text(serialized)
 
@@ -155,10 +157,11 @@ class SQLiteAdvisoryCache:
         if force_refresh or self.ttl_seconds == 0:
             return None
 
-        current_time = now or datetime.now(timezone.utc)
+        current_time = now or datetime.now(UTC)
         with closing(self._connect()) as conn:
             row = conn.execute(
-                "SELECT retrieved_at, stubs_json, sha256 FROM osv_package_queries WHERE query_key = ?",
+                "SELECT retrieved_at, stubs_json, sha256 FROM osv_package_queries WHERE "
+                "query_key = ?",
                 (query_key,),
             ).fetchone()
 
@@ -172,7 +175,10 @@ class SQLiteAdvisoryCache:
                 return None
 
             retrieved_dt = _parse_utc(str(row["retrieved_at"]))
-            if retrieved_dt is None or (current_time - retrieved_dt).total_seconds() > self.ttl_seconds:
+            if (
+                retrieved_dt is None
+                or (current_time - retrieved_dt).total_seconds() > self.ttl_seconds
+            ):
                 return None
 
             try:
@@ -192,7 +198,7 @@ class SQLiteAdvisoryCache:
         retrieved_at: datetime | None = None,
     ) -> None:
         """Store package query stubs in SQLite cache with integrity digest."""
-        ts = retrieved_at or datetime.now(timezone.utc)
+        ts = retrieved_at or datetime.now(UTC)
         serialized = json.dumps(
             [s.model_dump() for s in stubs],
             separators=(",", ":"),

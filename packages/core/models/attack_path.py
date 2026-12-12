@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Literal
 from uuid import uuid4
@@ -13,7 +13,7 @@ from packages.core.models.base import VEXReachBaseModel
 from packages.core.models.reachability import CodeLocation
 
 
-class ExposureSurface(str, Enum):
+class ExposureSurface(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Classified application ingress exposure category."""
 
     NETWORK_HTTP_PUBLIC = "network_http_public"
@@ -23,7 +23,7 @@ class ExposureSurface(str, Enum):
     UNKNOWN = "unknown"
 
 
-class TaintFlowStatus(str, Enum):
+class TaintFlowStatus(str, Enum):  # noqa: UP042 - StrEnum would change str()/format() output
     """Conservative classification distinguishing static call path from data-flow proof."""
 
     TAINTED_FLOW_OBSERVED = "tainted_flow_observed"
@@ -93,7 +93,7 @@ class AttackPathReport(VEXReachBaseModel):
     """Aggregate Attack Path Intelligence findings for an assessed Python repository."""
 
     analysis_id: str = Field(default_factory=lambda: str(uuid4()))
-    analyzed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    analyzed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     paths_evaluated: int = Field(default=0, ge=0)
     network_exposed_paths: int = Field(default=0, ge=0)
     taint_observed_paths: int = Field(default=0, ge=0)

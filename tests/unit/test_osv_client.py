@@ -45,7 +45,9 @@ def test_osv_get_vulnerability_success_and_404() -> None:
 @pytest.mark.unit
 def test_osv_get_vulnerability_rejects_unsafe_ids() -> None:
     """Path traversal or illegal characters in vuln_id raise ValueError before HTTP call."""
-    http_client = httpx.Client(transport=httpx.MockTransport(lambda _req: httpx.Response(200, json={})))
+    http_client = httpx.Client(
+        transport=httpx.MockTransport(lambda _req: httpx.Response(200, json={}))
+    )
     with OSVClient(http_client=http_client) as client:
         for bad_id in ("", "../etc/passwd", "CVE/2023", "id with spaces"):
             with pytest.raises(ValueError, match="Unsafe or invalid vulnerability ID"):
@@ -68,7 +70,10 @@ def test_osv_query_batch_handles_chunking_and_selective_pagination() -> None:
                 200,
                 json={
                     "results": [
-                        {"vulns": [{"id": "GHSA-1", "modified": "2026-01-01T00:00:00Z"}], "next_page_token": "tok-2"},
+                        {
+                            "vulns": [{"id": "GHSA-1", "modified": "2026-01-01T00:00:00Z"}],
+                            "next_page_token": "tok-2",
+                        },
                         {"vulns": [{"id": "GHSA-2", "modified": "2026-01-02T00:00:00Z"}]},
                     ]
                 },
@@ -99,6 +104,7 @@ def test_osv_query_batch_handles_chunking_and_selective_pagination() -> None:
 @pytest.mark.unit
 def test_osv_query_batch_rejects_mismatched_result_length() -> None:
     """Refuse correlated batch result if OSV returns fewer/more items than queried."""
+
     def _handler(_req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"results": [{"vulns": []}]})  # 1 instead of 2
 
@@ -175,6 +181,7 @@ def test_osv_400_does_not_retry_and_503_retries() -> None:
 @pytest.mark.unit
 def test_osv_timeout_network_oversized_and_malformed_json() -> None:
     """Timeouts, transport errors, oversized payloads, and malformed JSON raise typed errors."""
+
     def _timeout(_req: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("timed out")
 

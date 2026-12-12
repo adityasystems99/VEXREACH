@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +43,8 @@ class SQLiteVEXStore:
                 """
             )
             conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_vex_history_target ON vex_history(target_path, version)"
+                "CREATE INDEX IF NOT EXISTS idx_vex_history_target ON vex_history(target_path, "
+                "version)"
             )
 
     def next_version_for_target(self, target_path: str) -> int:
@@ -92,7 +93,7 @@ class SQLiteVEXStore:
                     sha256,
                     json.dumps(status_counts, sort_keys=True),
                     raw_json,
-                    datetime.now(timezone.utc).isoformat(),
+                    datetime.now(UTC).isoformat(),
                 ),
             )
         return sha256
@@ -103,7 +104,8 @@ class SQLiteVEXStore:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT assessment_id, document_id, version, content_sha256, status_counts_json, created_at
+                SELECT assessment_id, document_id, version, content_sha256,
+                    status_counts_json, created_at
                 FROM vex_history
                 WHERE target_path = ?
                 ORDER BY version DESC, id DESC
