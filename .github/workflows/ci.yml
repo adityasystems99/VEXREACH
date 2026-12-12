@@ -40,12 +40,25 @@ jobs:
           cache: false
 
       - name: Install Dependencies
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
           # Exact, hash-verified versions from the lockfile; the project itself adds no deps.
-          pip install --require-hashes -r requirements/dev.lock
-          pip install --no-deps -e .
-          pip check
+          # On failure, the tail of pip's output is emitted as annotations (readable on the
+          # public run page) instead of only in the raw log.
+          step() {
+            if ! "$@" > step.log 2>&1; then
+              cat step.log
+              tail -n 8 step.log | sed -e 's/%/%25/g' | while IFS= read -r line; do
+                echo "::error title=$*::$line"
+              done
+              exit 1
+            fi
+            tail -n 3 step.log
+          }
+          step python -m pip install --upgrade pip
+          step python -m pip install --require-hashes -r requirements/dev.lock
+          step python -m pip install --no-deps -e .
+          step python -m pip check
 
       - name: Run Ruff Lint
         run: |
