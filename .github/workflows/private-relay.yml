@@ -44,14 +44,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@df3b2489a2ea6e663bae7ac3784afc3231452051 # v2.0.4
-        with:
-          manifest-path: private-relay/Cargo.toml
-          command: check advisories bans licenses sources
-      - name: cargo audit (honours private-relay/.cargo/audit.toml)
+      # cargo-deny-action v2.0.4 runs its own image (Cargo 1.83, older cargo-deny), which cannot
+      # read edition2024 crates or CVSS 4.0 advisories. Build both tools with the pinned
+      # toolchain instead; the policy (deny.toml, .cargo/audit.toml) is unchanged.
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Install cargo-deny and cargo-audit (pinned versions, locked dependencies)
         run: |
+          cargo install cargo-deny --locked --version 0.21.0
           cargo install cargo-audit --locked --version 0.23.0
-          cargo audit
+      - name: cargo deny (advisories, bans, licenses, sources; honours deny.toml)
+        run: cargo deny check advisories bans licenses sources
+      - name: cargo audit (honours private-relay/.cargo/audit.toml)
+        run: cargo audit
 
   container:
     name: Docker image build (no push)
