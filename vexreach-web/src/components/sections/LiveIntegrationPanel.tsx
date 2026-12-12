@@ -1,0 +1,205 @@
+"use client";
+
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, Server } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  probeVexReachBackend,
+  type BackendHealthStatus,
+  type LiveAssessmentSummary,
+  type LiveIntegrationItem,
+  type LiveVulnerabilityItem,
+} from "@/lib/vexreach-api";
+
+interface LiveIntegrationPanelProps {
+  onStatusChange?: (connected: boolean) => void;
+}
+
+export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelProps) {
+  const [loading, setLoading] = useState(true);
+  const [health, setHealth] = useState<BackendHealthStatus | null>(null);
+  const [assessments, setAssessments] = useState<LiveAssessmentSummary[]>([]);
+  const [integrations, setIntegrations] = useState<LiveIntegrationItem[]>([]);
+  const [findings, setFindings] = useState<LiveVulnerabilityItem[]>([]);
+
+  const runProbe = useCallback(async () => {
+    setLoading(true);
+    const data = await probeVexReachBackend();
+    setHealth(data.health);
+    setAssessments(data.assessments);
+    setIntegrations(data.integrations);
+    setFindings(data.sampleFindings);
+    onStatusChange?.(data.health.connected);
+    setLoading(false);
+  }, [onStatusChange]);
+
+  useEffect(() => {
+    void runProbe();
+  }, [runProbe]);
+
+  return (
+    <section
+      id="integration"
+      aria-label="Backend API Integration Status"
+      className="border-b border-slate-800/80 bg-navy-950/50 py-20"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="font-mono text-xs uppercase tracking-[0.2em] text-signal-blue">
+              Localhost Frontend -&gt; FastAPI v1 Integration
+            </div>
+            <h2 className="mt-3 font-serif text-4xl sm:text-5xl font-normal text-signal-ice">
+              Separated API Adapter &amp; Live Telemetry
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void runProbe()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 border border-signal-blue/60 bg-signal-blue/10 px-4 py-2 font-mono text-xs uppercase tracking-wider text-signal-ice transition hover:bg-signal-blue/20 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Re-probe Backend API</span>
+          </button>
+        </div>
+
+        {/* Live Connection Telemetry Frame */}
+        <div className="mt-8 border border-slate-800 bg-graphite p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div className="flex items-center gap-3">
+              {health?.connected ? (
+                <CheckCircle2 className="h-5 w-5 text-signal-emerald" />
+              ) : (
+                <AlertTriangle className="h-5 w-5 text-signal-amber" />
+              )}
+              <div>
+                <div className="font-mono text-sm font-medium text-signal-ice">
+                  {health?.connected
+                    ? `Connected to FastAPI Backend (${health.baseUrl})`
+                    : "Standalone Simulated Mode (Backend Offline or Unconfigured)"}
+                </div>
+                <div className="mt-0.5 font-mono text-xs text-slate-400">
+                  {health?.connected
+                    ? `GET /healthz -> OK · Core v${health.version} · API ${health.apiVersion}`
+                    : health?.errorDetail ??
+                      "Set NEXT_PUBLIC_VEXREACH_API_BASE_URL=http://127.0.0.1:8000 and start uvicorn apps.api.main:app."}
+                </div>
+              </div>
+            </div>
+
+            <span
+              className={`border px-3 py-1 font-mono text-[10px] uppercase tracking-wider ${
+                health?.connected
+                  ? "border-signal-emerald/45 bg-signal-emerald/10 text-emerald-300"
+                  : "border-signal-amber/40 bg-signal-amber/10 text-amber-200"
+              }`}
+            >
+              {health?.connected ? "LIVE FASTAPI TELEMETRY" : "STANDALONE DEMO FALLBACK"}
+            </span>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Registered Integrations from /api/v1/integrations */}
+            <div className="lg:col-span-6">
+              <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-signal-blue">
+                <Server className="h-3.5 w-3.5" />
+                <span>
+                  Backend Adapter Registry ({health?.connected ? "Live /api/v1/integrations" : "Simulated Snapshot"})
+                </span>
+              </div>
+              <div className="mt-3 space-y-2.5">
+                {integrations.slice(0, 5).map((item) => (
+                  <div
+                    key={item.integration_id}
+                    className="border border-slate-800 bg-navy-950/75 p-3 font-mono text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-signal-ice font-semibold">{item.name}</span>
+                      <span
+                        className={
+                          item.configured ? "text-emerald-300" : "text-amber-300"
+                        }
+                      >
+                        {item.configured ? "CONFIGURED" : "HOST BINARY MISSING"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-400">{item.permission_boundary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Live Persisted Assessments & Findings from SQLite / EvidenceStore */}
+            <div className="lg:col-span-6">
+              <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-signal-blue">
+                <Activity className="h-3.5 w-3.5" />
+                <span>
+                  {health?.connected
+                    ? `Persisted Assessments (${assessments.length})`
+                    : "Non-Conflated API Schema Contract"}
+                </span>
+              </div>
+
+              {health?.connected ? (
+                <div className="mt-3 space-y-3">
+                  {assessments.length === 0 ? (
+                    <div className="border border-slate-800 bg-navy-950/75 p-4 font-mono text-xs text-slate-300">
+                      Backend `/api/v1/assessments` responded cleanly with `0` persisted scans. Run a CLI scan or `POST /api/v1/assessments` to populate evidence records.
+                    </div>
+                  ) : (
+                    <>
+                      {assessments.slice(0, 2).map((a) => (
+                        <div
+                          key={a.assessment_id}
+                          className="border border-slate-800 bg-navy-950/80 p-3 font-mono text-xs"
+                        >
+                          <div className="flex items-center justify-between text-signal-blue">
+                            <span>{a.assessment_id}</span>
+                            <span>{a.scan_status}</span>
+                          </div>
+                          <div className="mt-1 text-slate-300 truncate">{a.target_path}</div>
+                          <div className="mt-1.5 text-[11px] text-slate-400">
+                            Packages: {a.packages_count} · Findings: {a.vulnerabilities_count} · Reachability:{" "}
+                            {a.has_reachability ? "yes" : "no"} · OpenVEX: {a.has_openvex ? "yes" : "no"}
+                          </div>
+                        </div>
+                      ))}
+
+                      {findings.length > 0 && (
+                        <div className="border border-slate-800 bg-navy-950 p-3 font-mono text-[11px]">
+                          <div className="mb-2 uppercase text-slate-400">
+                            Sample Live Findings (`/vulnerabilities`)
+                          </div>
+                          {findings.slice(0, 3).map((f) => (
+                            <div
+                              key={`${f.vulnerability_id}-${f.package_name}`}
+                              className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 py-1.5"
+                            >
+                              <span className="text-signal-ice">
+                                {f.vulnerability_id} ({f.package_name})
+                              </span>
+                              <span className="text-signal-blue">
+                                path={String(f.static_path_identified)} · exploit={String(f.exploitability_established)} · vex={f.openvex_status ?? "none"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 border border-slate-800 bg-navy-950/75 p-4 font-mono text-xs text-slate-300 leading-relaxed">
+                  <p>
+                    Start the local FastAPI backend in another shell (`python -m uvicorn apps.api.main:app --port 8000`) and click <strong>Re-probe Backend API</strong> to inspect real `/healthz`, `/api/v1/integrations`, and `/api/v1/assessments` records directly here.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
