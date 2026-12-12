@@ -28,6 +28,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
+          # Key the pip cache on the lockfile, not pyproject.toml, so it follows the pins.
+          cache-dependency-path: requirements/dev.lock
 
       # The Go reachability tests build packages/core/analysis/go_worker (go.mod pins
       # toolchain go1.27.5); use the same pinned Go as go.yml and security.yml.
