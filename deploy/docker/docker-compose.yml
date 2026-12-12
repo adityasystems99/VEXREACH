@@ -30,6 +30,31 @@ services:
       - ALL
     restart: unless-stopped
 
+  # Web UI (profile "web"): `docker compose --profile web up --build`.
+  # The browser only talks to the web server; its same-origin proxy reaches the API on
+  # the compose network. VEXREACH_WEB_API_TOKEN (a viewer-role key, from your shell or
+  # deploy/docker/.env) is read server-side only and never reaches the browser bundle.
+  vexreach-web:
+    build:
+      context: ../../vexreach-web
+    profiles: ["web"]
+    depends_on:
+      - vexreach-api
+    environment:
+      VEXREACH_API_BASE_URL: http://vexreach-api:8000
+      VEXREACH_API_TOKEN: ${VEXREACH_WEB_API_TOKEN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /app/.next/cache:uid=10001,gid=10001,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
   vexreach-worker:
     build:
       context: ../..

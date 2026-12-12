@@ -37,3 +37,30 @@ the labelled simulated mode when no backend is configured or reachable.
 npm run typecheck
 npm run build
 ```
+
+## Container image
+
+`Dockerfile` builds a multi-stage, standalone Next.js image. The runtime image holds only the
+traced production dependencies (no devDependencies or TypeScript), runs as uid 10001 with
+root-owned read-only application files, and has a `HEALTHCHECK` on the statically prerendered
+landing page. That check covers this web server only; backend status is reported by
+`/api/vexreach/healthz`.
+
+```bash
+docker build -t vexreach-web:local vexreach-web
+docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
+  -p 127.0.0.1:3000:3000 \
+  -e VEXREACH_API_BASE_URL=http://<api-host>:8000 \
+  -e VEXREACH_API_TOKEN=<viewer-role key> \
+  vexreach-web:local
+```
+
+| Variable | When | Exposure |
+|----------|------|----------|
+| `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` | runtime (`-e`) | server only; the token never enters the browser bundle |
+| `NEXT_PUBLIC_VEXREACH_GITHUB_URL`, `..._CONTRIBUTE_URL`, `..._DOCS_URL` | build (`--build-arg`) | inlined into the browser bundle; never put secrets here |
+
+With the API in compose: `docker compose -f deploy/docker/docker-compose.yml --profile web up --build`.
+Without `VEXREACH_API_BASE_URL` the proxy answers `503 BACKEND_NOT_CONFIGURED` and the UI runs in
+simulated mode. The proxy's `x-vexreach-backend` response header shows browsers the configured
+backend origin (no credentials).

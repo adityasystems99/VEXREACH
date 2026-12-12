@@ -46,3 +46,24 @@ npm run typecheck
 npm run build
 npm run start
 ```
+
+## Container image
+
+`Dockerfile` builds a multi-stage, standalone Next.js image. The runtime image holds only the
+traced production dependencies, runs as uid 10001 with root-owned read-only application files,
+and has a `HEALTHCHECK` on the prerendered landing page (web server liveness only).
+
+```bash
+docker build -t relay-web:local relay-web
+docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
+  -p 127.0.0.1:3001:3001 \
+  -e RELAY_PROMETHEUS_URL=http://<prometheus-host>:9090 \
+  relay-web:local
+```
+
+`RELAY_PROMETHEUS_URL` is read server-side at request time. Without it, `/api/protocol/health`
+and `/api/protocol/stats` answer `503 PROMETHEUS_NOT_CONFIGURED` and the pages show their
+placeholder values. `NEXT_PUBLIC_PROTOCOL_NAME`, `..._CODENAME`, `..._REPO_URL` and
+`NEXT_PUBLIC_RELAY_API_BASE_URL` are build args inlined into the browser bundle; never put
+secrets in them. The relay's in-cluster Prometheus accepts ingress only from Grafana
+(NetworkPolicy), so reach it through `kubectl port-forward` rather than relaxing that policy.
