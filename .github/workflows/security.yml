@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Go 1.22
+      - name: Set up Go 1.27.5
         uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
         with:
           go-version: "1.27.5"
@@ -43,8 +43,11 @@ jobs:
           python benchmarks/run_go_benchmark.py --output-json go-benchmark-report.json
 
       - name: Install Trivy and generate self-SBOM + vuln report
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0 (tag "0.28.0" does not exist)
+        # v0.28.0 called aquasecurity/setup-trivy@v0.2.1 by tag; that tag was removed upstream.
+        # v0.36.0 pins setup-trivy (v0.2.6) and actions/cache by commit SHA.
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
+          version: "v0.70.0"
           scan-type: "fs"
           scan-ref: "."
           format: "cyclonedx"
