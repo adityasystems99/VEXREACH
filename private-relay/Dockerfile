@@ -65,8 +65,12 @@ COPY --from=builder --chmod=0555 /build/target/release/relay-middle /usr/local/b
 COPY --from=builder --chmod=0555 /build/target/release/relay-entry /usr/local/bin/relay-entry
 COPY --from=builder --chmod=0555 /build/target/release/relay-client /usr/local/bin/relay-client
 COPY --chmod=0444 demo/configs/destination.docker.toml /app/destination.toml
+# Railway single-container loopback demonstration (generates fresh keys at start-up).
+COPY --chmod=0555 railway-start.sh /app/railway-start.sh
 
 USER 10001:10001
 WORKDIR /app
 
-ENTRYPOINT ["/usr/local/bin/relay-client", "--help"]
+# No ENTRYPOINT: docker-compose, the k8s manifests and CI all set their own entrypoint/command,
+# and an ENTRYPOINT would receive this CMD as arguments instead of running the script.
+CMD ["/app/railway-start.sh"]
