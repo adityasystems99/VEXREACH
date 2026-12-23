@@ -1,0 +1,40 @@
+# VEXReach API image for Railway (single service, SQLite on a persistent volume at /data).
+#
+# Starting configuration, NOT a completed security review. Known gaps before a real release:
+#   * Runs as root so it can write the Railway volume mounted at /data.
+#   * Python dependencies resolve from pyproject.toml (unpinned); deploy/docker/Dockerfile
+#     installs from the hash-pinned requirements/runtime.lock instead.
+# The build context is filtered by the repository-root .dockerignore (allowlist).
+
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Trivy is pinned to the version CI uses (.github/workflows/security.yml). The installer script
+# is fetched from the same release tag rather than `main`, so the build is reproducible.
+ARG TRIVY_VERSION=v0.70.0
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Download first, then run: a failed download must fail the build instead of piping into sh.
+RUN curl -sfL -o /tmp/install-trivy.sh \
+      "https://raw.githubusercontent.com/aquasecurity/trivy/${TRIVY_VERSION}/contrib/install.sh" \
+    && sh /tmp/install-trivy.sh -b /usr/local/bin "${TRIVY_VERSION}" \
+    && rm -f /tmp/install-trivy.sh \
+    && trivy --version
+
+COPY . .
+
+RUN pip install --no-cache-dir .
+
+RUN mkdir -p /data
+
+ENV VEXREACH_ENVIRONMENT=production
+ENV VEXREACH_STORAGE_PATH=/data/vexreach.db
+ENV VEXREACH_DEFAULT_OUTPUT_DIR=/data/assessments
+
+EXPOSE 8000
+
+CMD ["sh", "-c", "uvicorn apps.api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
