@@ -3,6 +3,8 @@
 Status: **IMPLEMENTED AND VERIFIED locally (Docker). Railway-side deployment PENDING** — nothing in
 this report was run on Railway. The dashboard steps below are manual.
 
+Machine-readable version of the sections below, covering all six deployable pieces: `deploy/railway/deployment-manifest.json` (kept honest by `tests/unit/test_deployment_manifest.py`).
+
 ## 1. Repository changes
 
 | File | Purpose |

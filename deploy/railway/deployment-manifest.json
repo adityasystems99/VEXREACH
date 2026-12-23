@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "description": "What each deployable piece of this repository is, where it builds from, what it needs and how to check it. Placeholders only: this file must never contain a real token, key or password.",
+  "repository": "https://github.com/adityasystems99/VEXREACH",
+  "deploy_branch": "master",
+  "last_reviewed": "2026-12-23",
+  "status_vocabulary": "IMPLEMENTED AND VERIFIED | IMPLEMENTED - LIVE VERIFICATION PENDING | PARTIALLY IMPLEMENTED | BLOCKED | DEFERRED | FAILED (see AGENTS.md section 5)",
+  "deployment_order": [
+    "1. vexreach-api (add the /data volume first, then the variables, then deploy)",
+    "2. vexreach-web (needs the API's address and a viewer-role token)",
+    "3. private-relay-demo (independent of the others; no public access)",
+    "4. relay-web (independent; placeholder relay values unless you add a Prometheus)",
+    "5. relay-site and relay-launch (static sites, optional)"
+  ],
+  "components": [
+    {
+      "id": "vexreach-api",
+      "name": "VEXReach API",
+      "purpose": "FastAPI service that runs vulnerability assessments, reachability analysis and OpenVEX generation. The only component that decides OpenVEX verdicts.",
+      "railway_service_name": "vexreach-api",
+      "language": "Python 3.12",
+      "build": {
+        "root_directory": "/",
+        "builder": "Dockerfile",
+        "dockerfile": "Dockerfile.api",
+        "notes": "The repository-root .dockerignore is an allowlist, so only pyproject.toml, README.md, packages/ and apps/ reach the build. Trivy v0.70.0 is installed into the image."
+      },
+      "runtime": {
+        "listen_port": 8000,
+        "port_variable": "PORT (Railway sets it; the image falls back to 8000)",
+        "runs_as": "root (needed to write the Railway volume)",
+        "public_access": true,
+        "health_endpoints": {
+          "/healthz": "liveness, no auth",
+          "/readyz": "readiness: SQLite writable, evidence directory accessible, auth configured; no auth",
+          "/api/v1/docs": "Swagger UI, no auth (exposes the API shape)",
+          "/api/v1/openapi.json": "OpenAPI schema, no auth"
+        },
+        "protected": "Everything under /api/v1 except docs/openapi needs 'Authorization: Bearer <token>'. A missing token gives 401."
+      },
+      "volumes": [
+        {
+          "mount_path": "/data",
+          "required": true,
+          "holds": ["/data/vexreach.db (SQLite)", "/data/assessments (evidence output)"],
+          "warning": "Without this volume the database and evidence are lost on every redeploy."
+        }
+      ],
+      "environment": [
+        { "name": "VEXREACH_ENVIRONMENT", "required": true, "secret": false, "scope": "runtime", "value": "production", "description": "Already the image default; set it explicitly anyway." },
+        { "name": "VEXREACH_API_AUTH_ENABLED", "required": true, "secret": false, "scope": "runtime", "value": "true", "description": "Turns on Bearer-token authentication and role checks." },
+        { "name": "VEXREACH_API_KEYS", "required": true, "secret": true, "scope": "runtime", "value": "<admin-token>:admin,<operator-token>:operator,<viewer-token>:viewer", "description": "Comma-separated token:role pairs. Generate each token with: python -c \"import secrets; print(secrets.token_urlsafe(32))\". Never commit them." },
+        { "name": "VEXREACH_STORAGE_PATH", "required": true, "secret": false, "scope": "runtime", "value": "/data/vexreach.db", "description": "SQLite database; must be on the volume." },
+        { "name": "VEXREACH_DEFAULT_OUTPUT_DIR", "required": true, "secret": false, "scope": "runtime", "value": "/data/assessments", "description": "Evidence output directory; must be on the volume." },
+        { "name": "VEXREACH_API_CORS_ORIGINS", "required": false, "secret": false, "scope": "runtime", "value": "[\"https://<your-frontend-origin>\"]", "description": "JSON list typed as-is into Railway (do not CSV-escape the quotes). Only needed if a browser calls the API directly. vexreach-web calls it server-side through its own proxy, so it does not need an entry here." }
+      ],
+      "verify": [
+        "GET /healthz returns 200 with status ok",
+        "GET /readyz returns 200 with storage_writable, output_dir_accessible and auth_configured all true",
+        "GET /api/v1/docs loads the Swagger page",
+        "GET /api/v1/integrations without a token returns 401, with a valid token returns 200"
+      ],
+      "status": "IMPLEMENTED AND VERIFIED locally in Docker; Railway deployment pending",
+      "limitations": [
+        "Runs as root.",
+        "Installs Python dependencies from pyproject.toml ranges, not the hash-pinned requirements/runtime.lock (deploy/docker/Dockerfile uses the lockfile)."
+      ]
+    },
+    {
+      "id": "private-relay-demo",
+      "name": "Private Relay single-container demo",
+      "purpose": "Runs the whole three-hop relay (destination, exit, middle, entry and one client request) inside one container to prove the path works. Not a production relay.",
+      "railway_service_name": "private-relay-demo",
+      "language": "Rust",
+      "build": {
+        "root_directory": "/private-relay",
+        "builder": "Dockerfile",
+        "dockerfile": "Dockerfile",
+        "notes": "The image's default command is /app/railway-start.sh. docker-compose, the Kubernetes manifests and CI all override the command, so they are unaffected."
+      },
+      "runtime": {
+        "listen_port": null,
+        "public_access": false,
+        "runs_as": "uid 10001 (non-root)",
+        "internal_addresses": {
+          "demo-dest": "127.0.0.1:9000",
+          "relay-entry": "127.0.0.1:9101",
+          "relay-middle": "127.0.0.1:9102",
+          "relay-exit": "127.0.0.1:9103"
+        },
+        "warning": "Do NOT add a public domain or a TCP proxy. Do NOT reuse this configuration for real user traffic. The exit relay may only connect to 127.0.0.1:9000.",
+        "lifecycle": "Fresh keys at every start, deleted on shutdown. Exits non-zero if any process dies so Railway restarts it. SIGTERM shuts everything down cleanly (exit 0)."
+      },
+      "volumes": [],
+      "environment": [
+        { "name": "RELAY_LOG_LEVEL", "required": false, "secret": false, "scope": "runtime", "value": "info", "description": "error, warn, info or debug." },
+        { "name": "RELAY_CFG_DIR", "required": false, "secret": false, "scope": "runtime", "value": "/cfg", "description": "Where the temporary run directory is created. Leave the default." }
+      ],
+      "verify": [
+        "Deployment logs contain KEYGEN_OK",
+        "Deployment logs contain STATUS=READY for demo-dest, relay-exit, relay-middle and relay-entry",
+        "Deployment logs contain 'connection: OK (3-hop' and 'outcome: OK (http_status=\"HTTP/1.1 200 OK\")' from relay-client",
+        "The service stays running afterwards"
+      ],
+      "status": "IMPLEMENTED AND VERIFIED locally in Docker; Railway deployment pending",
+      "limitations": [
+        "Proves the path inside one container only; says nothing about multi-host behaviour.",
+        "relay-client prints its own throwaway loopback circuit ID to the logs.",
+        "An external security audit and independent validation are separate gates."
+      ]
+    },
+    {
+      "id": "vexreach-web",
+      "name": "VEXReach web UI",
+      "purpose": "Next.js front end. Runs in simulated mode on its own; shows live data when pointed at vexreach-api through a read-only same-origin proxy at /api/vexreach.",
+      "railway_service_name": "vexreach-web",
+      "language": "Node 24 / Next.js",
+      "build": {
+        "root_directory": "/vexreach-web",
+        "builder": "Dockerfile",
+        "dockerfile": "Dockerfile",
+        "notes": "NEXT_PUBLIC_* values are baked in at build time: set them before the first build and rebuild after changing them."
+      },
+      "runtime": {
+        "listen_port": 3000,
+        "port_variable": "PORT",
+        "public_access": true,
+        "runs_as": "non-root (CI asserts uid 10001)",
+        "health_endpoints": { "/": "200 when healthy (also the container HEALTHCHECK)" },
+        "pages": ["/", "/docs"]
+      },
+      "volumes": [],
+      "environment": [
+        { "name": "VEXREACH_API_BASE_URL", "required": false, "secret": false, "scope": "runtime", "value": "https://<vexreach-api-domain>", "description": "Server-side only, never sent to the browser. Leave empty for simulated mode. On Railway you can use the API's private network address instead of its public one." },
+        { "name": "VEXREACH_API_TOKEN", "required": false, "secret": true, "scope": "runtime", "value": "<viewer-token>", "description": "Server-side only. Use a viewer-role token from VEXREACH_API_KEYS. Never prefix it with NEXT_PUBLIC_ and never give it an admin token." },
+        { "name": "NEXT_PUBLIC_VEXREACH_GITHUB_URL", "required": false, "secret": false, "scope": "build", "value": "https://github.com/adityasystems99/VEXREACH", "description": "Link shown in the UI." },
+        { "name": "NEXT_PUBLIC_VEXREACH_CONTRIBUTE_URL", "required": false, "secret": false, "scope": "build", "value": "", "description": "Contribute link; empty hides it." },
+        { "name": "NEXT_PUBLIC_VEXREACH_DOCS_URL", "required": false, "secret": false, "scope": "build", "value": "/docs", "description": "Documentation link." },
+        { "name": "NEXT_PUBLIC_VEXREACH_API_BASE_URL", "required": false, "secret": false, "scope": "runtime", "value": "", "description": "Legacy fallback read by the proxy when VEXREACH_API_BASE_URL is unset. Prefer VEXREACH_API_BASE_URL." }
+      ],
+      "verify": [
+        "GET / returns 200 and renders the landing page",
+        "With the API variables set, the Live API section reports the API's own health instead of simulated data"
+      ],
+      "status": "IMPLEMENTED - LIVE VERIFICATION PENDING (image is built and health-checked in CI; not deployed on Railway)",
+      "limitations": []
+    },
+    {
+      "id": "relay-web",
+      "name": "Sillage / Private Relay web",
+      "purpose": "Next.js marketing and protocol pages for the private relay. Self-contained placeholder mode by default.",
+      "railway_service_name": "relay-web",
+      "language": "Node 24 / Next.js",
+      "build": {
+        "root_directory": "/relay-web",
+        "builder": "Dockerfile",
+        "dockerfile": "Dockerfile",
+        "notes": "NEXT_PUBLIC_* values are baked in at build time."
+      },
+      "runtime": {
+        "listen_port": 3001,
+        "port_variable": "PORT",
+        "public_access": true,
+        "runs_as": "non-root (CI asserts uid 10001)",
+        "health_endpoints": { "/": "200 when healthy (also the container HEALTHCHECK)" },
+        "pages": ["/", "/protocol", "/relay", "/spec"]
+      },
+      "volumes": [],
+      "environment": [
+        { "name": "NEXT_PUBLIC_PROTOCOL_NAME", "required": false, "secret": false, "scope": "build", "value": "Private Relay Protocol", "description": "Display name." },
+        { "name": "NEXT_PUBLIC_PROTOCOL_CODENAME", "required": false, "secret": false, "scope": "build", "value": "S-Relay", "description": "Display codename." },
+        { "name": "NEXT_PUBLIC_RELAY_API_BASE_URL", "required": false, "secret": false, "scope": "build", "value": "", "description": "Leave empty for the self-contained demo mode." },
+        { "name": "RELAY_PROMETHEUS_URL", "required": false, "secret": false, "scope": "runtime", "value": "", "description": "Server-side. Only set if a Prometheus scraping a real relay is reachable. Empty means /protocol shows placeholder values and its health calls return 503, which is expected." }
+      ],
+      "verify": [
+        "GET / returns 200 and plays the six-scene page",
+        "/protocol, /relay and /spec return 200",
+        "/api/protocol/health returns 503 PROMETHEUS_NOT_CONFIGURED while RELAY_PROMETHEUS_URL is empty (expected)"
+      ],
+      "status": "IMPLEMENTED - LIVE VERIFICATION PENDING (image is built and health-checked in CI; not deployed on Railway)",
+      "limitations": [
+        "The home page logs a React hydration warning in development; not yet fixed.",
+        "NEXT_PUBLIC_PROTOCOL_REPO_URL is declared in .env.example and the Dockerfile but no code reads it, so setting it has no effect; it is deliberately not listed above.",
+        "Protocol pages show placeholder text until a real relay and Prometheus are connected."
+      ]
+    },
+    {
+      "id": "relay-site",
+      "name": "Relay static site",
+      "purpose": "Vite static page: scroll-driven dandelion story for the relay.",
+      "railway_service_name": null,
+      "language": "Vite / JavaScript",
+      "build": {
+        "root_directory": "/relay-site",
+        "builder": "none (no Dockerfile)",
+        "commands": ["npm ci", "npm run build"],
+        "output": "dist/"
+      },
+      "runtime": { "listen_port": null, "public_access": true, "notes": "Serve dist/ from any static host." },
+      "volumes": [],
+      "environment": [],
+      "verify": ["The built page opens and the dandelion scatters on scroll"],
+      "status": "PARTIALLY IMPLEMENTED (not containerized; copy still contains [bracketed] placeholders)",
+      "limitations": ["Placeholder text such as '[link]' and '[How messages travel ...]' remains."]
+    },
+    {
+      "id": "relay-launch",
+      "name": "Relay launch page",
+      "purpose": "Vite + GSAP canvas launch page, scroll progress drives the scenes.",
+      "railway_service_name": null,
+      "language": "Vite / JavaScript",
+      "build": {
+        "root_directory": "/relay-launch",
+        "builder": "none (no Dockerfile)",
+        "commands": ["npm ci", "npm run build"],
+        "output": "dist/"
+      },
+      "runtime": { "listen_port": null, "public_access": true, "notes": "Serve dist/ from any static host." },
+      "volumes": [],
+      "environment": [],
+      "verify": ["The page is black at the very top by design; scrolling reveals the scenes"],
+      "status": "PARTIALLY IMPLEMENTED (not containerized; copy still contains [bracketed] placeholders)",
+      "limitations": ["Placeholder text remains.", "The last screen is empty black."]
+    }
+  ],
+  "other_deployment_targets": {
+    "kubernetes_and_helm": {
+      "paths": ["deploy/kubernetes", "deploy/helm/vexreach", "operators/vexreach-operator"],
+      "note": "Separate path for running VEXReach inside a cluster. Not used by the Railway steps above."
+    },
+    "private_relay_cluster": {
+      "paths": ["private-relay/k8s", "private-relay/docker-compose.yml"],
+      "note": "The real multi-node relay deployment (kind, Calico NetworkPolicies, Prometheus, Grafana). Only authorized against the kind-private-relay context."
+    },
+    "reference_dockerfile": {
+      "path": "deploy/docker/Dockerfile",
+      "note": "Hardened API image (hash-pinned lockfile, non-root, Go analyzer, HEALTHCHECK). Prefer it over Dockerfile.api once a volume-permission story is settled."
+    }
+  },
+  "rules": [
+    "Never commit .env files, tokens, API keys, relay identities or private keys.",
+    "Never publish the relay ports (no public domain, no TCP proxy) for private-relay-demo.",
+    "Never give vexreach-web an admin token; use a viewer-role token.",
+    "Never prefix a secret with NEXT_PUBLIC_: it would be sent to every visitor's browser.",
+    "OpenVEX verdicts come only from packages/core/policies/vex_policy.py; nothing in this manifest changes that."
+  ]
+}
