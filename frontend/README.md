@@ -20,7 +20,27 @@ npm ci
 npm run dev
 ```
 
-Deployment wiring for these apps lives outside this folder:
+## Deploying on Vercel
+
+Each app is its own Vercel project, imported from this repository.
+
+- **Root Directory:** `frontend/<app>`, for example `frontend/vexreach-web`. This is the only
+  setting the folder layout affects. Vercel auto-detects the framework: Next.js for the console,
+  `vexreach-web` and `relay-web`, and Vite for `relay-site` and `relay-launch` (output `dist`).
+- **Environment variables** go in Project → Settings → Environment Variables. The app servers read
+  them at runtime, so nothing is inlined into the browser bundle unless it starts with
+  `NEXT_PUBLIC_`.
+
+| Project | Variables |
+|---------|-----------|
+| `vexreach-console` | `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Leave `VEXREACH_CONSOLE_ENABLE_WRITES` unset: a Vercel URL is public and the console has no login. |
+| `vexreach-web` | `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` (viewer); optional `NEXT_PUBLIC_VEXREACH_*` links |
+| `relay-web` | optional `RELAY_PROMETHEUS_URL`; optional `NEXT_PUBLIC_PROTOCOL_*` and `NEXT_PUBLIC_RELAY_API_BASE_URL` (build-time, public) |
+
+The API calls are made server-to-server from Vercel, so the API needs no CORS entry for these
+apps.
+
+Other deployment wiring for these apps lives outside this folder:
 
 - CI image builds: the `frontend-images` matrix in `.github/workflows/ci.yml`. The `relay-site`
   build runs in `.github/workflows/private-relay.yml`.
