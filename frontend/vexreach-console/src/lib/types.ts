@@ -81,6 +81,7 @@ export interface IntegrationDescriptor {
   enabled: boolean;
   configured: boolean;
   permission_boundary: string;
+  missing_requirements?: string[];
 }
 
 export interface EvidenceArtifactsResponse {
@@ -105,7 +106,15 @@ export interface JobStatusResponse {
 export interface AssessmentDetail {
   assessment_id: string;
   target?: { target_path?: string; target_type?: string };
-  scan_metadata?: { scan_status?: string; scan_started_at?: string; scan_completed_at?: string | null };
+  scan_metadata?: {
+    scan_status?: string;
+    scan_started_at?: string;
+    scan_completed_at?: string | null;
+    warnings?: string[];
+    errors?: string[];
+  };
+  warnings?: string[];
+  errors?: string[];
   sbom?: { completeness_status?: string };
   packages?: unknown[];
   vulnerabilities?: unknown[];

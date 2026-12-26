@@ -26,6 +26,7 @@ export function NewAssessmentForm() {
           required
           maxLength={4096}
           placeholder="/srv/checkouts/my-service"
+          defaultValue={state.values?.target_path ?? ""}
           className="w-full font-mono"
         />
         <span className="block text-xs text-slate-500">
@@ -39,7 +40,7 @@ export function NewAssessmentForm() {
             key={o.name}
             className="flex cursor-pointer items-start gap-2.5 rounded-md border border-navy-800 bg-navy-900/50 p-3 hover:border-navy-700"
           >
-            <input type="checkbox" name={o.name} defaultChecked={o.defaultChecked} className="mt-0.5 accent-sky-400" />
+            <input type="checkbox" name={o.name} defaultChecked={state.values ? Boolean(state.values.flags[o.name]) : o.defaultChecked} className="mt-0.5 accent-sky-400" />
             <span>
               <span className="block text-sm text-slate-200">{o.label}</span>
               <span className="block text-xs text-slate-500">{o.hint}</span>

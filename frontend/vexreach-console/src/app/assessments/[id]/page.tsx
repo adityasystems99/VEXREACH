@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apiGet, assessmentPath, routeId } from "@/lib/backend";
+import { apiGet, assessmentPath, redactPaths, routeId } from "@/lib/backend";
 import { first, formatDate, pick, toOffset } from "@/lib/format";
 import {
   OPENVEX_STATUSES,
@@ -53,7 +53,9 @@ export default async function AssessmentPage({
   const tab: TabKey = pick(sp.tab, TABS.map(([k]) => k)) ?? "findings";
 
   const detail = await apiGet<AssessmentDetail>(assessmentPath(id));
-  if (!detail.ok) {
+  // Only a missing assessment stops the page. If the summary fails for another reason
+  // (too large, transient error), the tabs still work: each has its own endpoint.
+  if (!detail.ok && detail.reason === "http" && detail.status === 404) {
     return (
       <div className="space-y-4">
         <BackLink />
@@ -61,22 +63,33 @@ export default async function AssessmentPage({
       </div>
     );
   }
-  const a = detail.data;
+  const a = detail.ok ? detail.data : null;
   const base = `/assessments/${encodeURIComponent(id)}`;
+  const notes = (list: (string[] | undefined)[]) => [...new Set(list.flatMap((l) => l ?? []))];
+  const errors = a ? notes([a.errors, a.scan_metadata?.errors]) : [];
+  const warnings = a ? notes([a.warnings, a.scan_metadata?.warnings]) : [];
 
   return (
     <div className="space-y-6">
       <BackLink />
       <header className="space-y-3">
-        <h1 className="font-mono text-lg text-signal-ice">{a.assessment_id}</h1>
-        <p className="break-all font-mono text-xs text-slate-400">{a.target?.target_path ?? "—"}</p>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <span>scan</span> <Pill value={a.scan_metadata?.scan_status} />
-          <span className="ml-2">SBOM</span> <Pill value={a.sbom?.completeness_status} />
-          <span className="ml-2">{a.packages?.length ?? 0} packages</span>
-          <span>· {a.vulnerabilities?.length ?? 0} vulnerability matches</span>
-          <span>· started {formatDate(a.scan_metadata?.scan_started_at)}</span>
-        </div>
+        <h1 className="font-mono text-lg text-signal-ice">{id}</h1>
+        {a ? (
+          <>
+            <p className="break-all font-mono text-xs text-slate-400">{a.target?.target_path ?? "—"}</p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span>scan</span> <Pill value={a.scan_metadata?.scan_status} />
+              <span className="ml-2">SBOM</span> <Pill value={a.sbom?.completeness_status} />
+              <span className="ml-2">{a.packages?.length ?? 0} packages</span>
+              <span>· {a.vulnerabilities?.length ?? 0} vulnerability matches</span>
+              <span>· started {formatDate(a.scan_metadata?.scan_started_at)}</span>
+            </div>
+          </>
+        ) : (
+          !detail.ok && <ApiError result={detail} what="the assessment summary" />
+        )}
+        <Notes items={errors} tone="bad" label="Errors" />
+        <Notes items={warnings} tone="warn" label="Warnings" />
       </header>
 
       <nav className="flex flex-wrap gap-1 border-b border-navy-800">
@@ -100,6 +113,27 @@ export default async function AssessmentPage({
       {tab === "openvex" && <OpenVex id={id} base={base} />}
       {tab === "evidence" && <Evidence id={id} />}
       {tab in JSON_TABS && <RawTab id={id} tab={tab as keyof typeof JSON_TABS} />}
+    </div>
+  );
+}
+
+const NOTES_SHOWN = 10;
+
+function Notes({ items, tone, label }: { items: string[]; tone: "bad" | "warn"; label: string }) {
+  if (!items.length) return null;
+  const cls =
+    tone === "bad"
+      ? "border-signal-red/40 bg-signal-red/5 text-red-200"
+      : "border-signal-amber/40 bg-signal-amber/5 text-amber-100";
+  return (
+    <div className={`rounded-md border px-3 py-2 text-xs ${cls}`}>
+      <p className="font-medium">{label}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+        {items.slice(0, NOTES_SHOWN).map((n) => (
+          <li key={n}>{redactPaths(n)}</li>
+        ))}
+      </ul>
+      {items.length > NOTES_SHOWN && <p className="mt-1 opacity-70">+{items.length - NOTES_SHOWN} more</p>}
     </div>
   );
 }

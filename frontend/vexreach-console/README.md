@@ -40,10 +40,15 @@ npm run dev                     # http://localhost:3002
 
 | Variable | Purpose |
 |----------|---------|
-| `VEXREACH_API_BASE_URL` | Backend origin, e.g. `http://127.0.0.1:8000`. If it is unset, pages show "not configured". |
+| `VEXREACH_API_BASE_URL` | Backend origin, e.g. `http://127.0.0.1:8000`. If it is unset, pages say "VEXREACH_API_BASE_URL is not set". |
 | `VEXREACH_API_TOKEN` | Viewer-role key for all reads. Needed only when the backend has `VEXREACH_API_AUTH_ENABLED=true`. |
 | `VEXREACH_CONSOLE_ENABLE_WRITES` | Set to `true` to enable "New assessment". Any other value keeps the console read-only. |
 | `VEXREACH_CONSOLE_OPERATOR_TOKEN` | Operator-role key, used only for write actions and only when writes are enabled. |
+| `VEXREACH_CONSOLE_ALLOWED_HOSTS` | Extra hostnames the console answers to (comma-separated, no ports). localhost, 127.0.0.1, ::1 and Vercel's deployment hostnames are always allowed. Any other Host gets 421. `*` turns the check off. |
+
+`npm run dev` and `npm start` listen on 127.0.0.1 only. The console also refuses requests whose
+`Host` header isn't on its allowlist, which stops a malicious web page from driving a local console
+through DNS rebinding. It sends `X-Frame-Options: DENY` so other sites can't embed it in a frame.
 
 Enabling writes lets **anyone who can reach the console** start scans of paths on the backend
 host. The console has no login of its own, so enable writes only where access to the console is
@@ -75,6 +80,8 @@ which reports on this web server only and never contacts the backend. With compo
 
 - The console has no user authentication of its own. Access control is the deployer's job (see
   above).
+- The Evidence tab shows the backend's evidence directory path, because the API returns it.
+  Error messages from the backend have file paths removed.
 - Reachability, attack-path, risk, policy and history data are shown as raw JSON, not visualised.
 - The Railway deployment manifest (`deploy/railway/deployment-manifest.json`) does not list this
   app yet.

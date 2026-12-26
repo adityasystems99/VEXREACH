@@ -94,12 +94,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: SP 
             integrations.data.length ? (
               <ul className="space-y-1.5 text-sm">
                 {integrations.data.map((i) => (
-                  <li key={i.integration_id} className="flex items-center justify-between gap-2" title={i.permission_boundary}>
-                    <span className="truncate text-slate-300">{i.name}</span>
-                    <Pill
-                      value={!i.enabled ? "disabled" : i.configured ? "configured" : "not configured"}
-                      tone={!i.enabled ? "muted" : i.configured ? "good" : "warn"}
-                    />
+                  <li key={i.integration_id} title={i.permission_boundary}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-slate-300">{i.name}</span>
+                      <Pill
+                        value={!i.enabled ? "disabled" : i.configured ? "configured" : "not configured"}
+                        tone={!i.enabled ? "muted" : i.configured ? "good" : "warn"}
+                      />
+                    </div>
+                    {i.enabled && !i.configured && i.missing_requirements?.length ? (
+                      <p className="mt-0.5 text-[11px] text-slate-500">{i.missing_requirements.join("; ")}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -174,6 +179,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: SP 
               </div>
               <Pager total={assessments.data.total} limit={PAGE} offset={offset} href={pageHref} />
             </>
+          ) : assessments.data.total > 0 ? (
+            <Empty>
+              No assessments on this page.{" "}
+              <Link href={pageHref(0)} className="text-signal-blue hover:underline">Back to the first page</Link>
+            </Empty>
           ) : (
             <Empty>
               No assessments{first(sp.scan_status) ? " match this filter" : " yet"}.{" "}
@@ -202,6 +212,8 @@ function StageFlags({ a }: { a: AssessmentSummaryItem }) {
       {stages.map(([label, on]) => (
         <span
           key={label}
+          title={`${label}: ${on ? "done" : "not run"}`}
+          aria-label={`${label}: ${on ? "done" : "not run"}`}
           className={`rounded px-1 font-mono text-[10px] ${on ? "bg-signal-blue/15 text-signal-blue" : "bg-navy-800 text-slate-600"}`}
         >
           {label}

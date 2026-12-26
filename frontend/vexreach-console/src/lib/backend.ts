@@ -49,25 +49,70 @@ export function writesEnabled(): boolean {
   return (process.env.VEXREACH_CONSOLE_ENABLE_WRITES ?? "").trim().toLowerCase() === "true";
 }
 
-function errorMessage(status: number, body: unknown): string {
+/**
+ * Backend messages are shown to every console visitor, who may not be trusted with
+ * server internals: drop " at <absolute path>" suffixes and mask remaining paths.
+ */
+export function redactPaths(message: string): string {
+  return message
+    .replace(/\s+at\s+(?:[A-Za-z]:[\\/]|\/)\S.*$/, "")
+    .replace(/(?<![\w.])(?:[A-Za-z]:[\\/]|\/(?=[^\s/'"]+\/))[^\s'"]*/g, "[path]");
+}
+
+function errorMessage(status: number, body: unknown, write: boolean, tokenSet: boolean): string {
+  const tokenVar = write ? "VEXREACH_CONSOLE_OPERATOR_TOKEN" : "VEXREACH_API_TOKEN";
   if (status === 401) {
-    return "The backend requires an API token (set VEXREACH_API_TOKEN on the console server).";
+    return tokenSet
+      ? `The backend rejected the ${tokenVar} configured on the console server.`
+      : `The backend requires an API token: set ${tokenVar} on the console server.`;
   }
   if (status === 403) {
-    return "The configured API token lacks the role this request needs.";
+    return `The ${tokenVar} configured on the console server lacks the role this request needs.`;
   }
   if (body && typeof body === "object") {
     const b = body as { detail?: unknown; message?: unknown; error_code?: unknown };
-    if (typeof b.detail === "string") return b.detail;
+    if (typeof b.detail === "string") return redactPaths(b.detail);
     if (Array.isArray(b.detail)) {
-      return b.detail
-        .map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : String(d)))
-        .join("; ");
+      return redactPaths(
+        b.detail
+          .map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : String(d)))
+          .join("; "),
+      );
     }
-    if (typeof b.message === "string") return b.message;
+    if (typeof b.message === "string") return redactPaths(b.message);
     if (typeof b.error_code === "string") return b.error_code;
   }
   return `HTTP ${status}`;
+}
+
+/** Reads the body, aborting as soon as it exceeds MAX_BODY_BYTES. Returns null if too large. */
+async function readBounded(res: Response): Promise<string | null> {
+  const declared = Number(res.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) {
+    await res.body?.cancel();
+    return null;
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 type Query = Record<string, string | number | undefined | null>;
@@ -109,8 +154,8 @@ async function call<T>(
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const text = await res.text();
-    if (text.length > MAX_BODY_BYTES) {
+    const text = await readBounded(res);
+    if (text === null) {
       return { ok: false, reason: "too_large", message: "Backend response exceeded the size limit." };
     }
     let parsed: unknown = null;
@@ -124,7 +169,7 @@ async function call<T>(
         ok: false,
         reason: "http",
         status: res.status,
-        message: errorMessage(res.status, parsed),
+        message: errorMessage(res.status, parsed, Boolean(opts.write), Boolean(token)),
         body: parsed,
       };
     }
@@ -133,7 +178,7 @@ async function call<T>(
     return {
       ok: false,
       reason: "unreachable",
-      message: `Backend at ${base.origin} is unreachable. Is uvicorn running?`,
+      message: "The backend is unreachable or did not answer in time.",
     };
   }
 }

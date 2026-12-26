@@ -14,13 +14,25 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   if (!id) notFound();
 
   const res = await apiGet<JobStatusResponse>(`api/v1/jobs/${encodeURIComponent(id)}`);
-  if (!res.ok) return <ApiError result={res} what={`job ${id}`} />;
+  if (!res.ok) {
+    // Rate limiting, a backend restart or a timeout are temporary: keep polling, more slowly.
+    const transient =
+      res.reason === "unreachable" ||
+      (res.reason === "http" && (res.status === 429 || (res.status ?? 0) >= 500));
+    return (
+      <div className="mx-auto max-w-2xl space-y-3">
+        {transient && <AutoRefresh intervalMs={6000} />}
+        <ApiError result={res} what={`job ${id}`} />
+        {transient && <p className="text-xs text-slate-500">Retrying every few seconds…</p>}
+      </div>
+    );
+  }
   const job = res.data;
   const active = job.status === "queued" || job.status === "running";
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      {active && <AutoRefresh />}
+      {active && <AutoRefresh intervalMs={3000} />}
       <Card title="Assessment job">
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
           <dt className="text-slate-500">Job</dt>
