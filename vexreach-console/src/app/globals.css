@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-graphite font-sans text-slate-200 antialiased;
+}
+
+a {
+  @apply transition-colors;
+}
+
+input[type="text"],
+select {
+  @apply rounded-md border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-sm text-slate-200 outline-none focus:border-signal-blue;
+}

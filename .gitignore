@@ -18,6 +18,7 @@ lib/
 # Python packaging rule above must not hide frontend source folders.
 !vexreach-web/src/lib/
 !relay-web/src/lib/
+!vexreach-console/src/lib/
 lib64/
 parts/
 sdist/

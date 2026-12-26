@@ -115,6 +115,16 @@ vexreach vex ./out --format json > openvex.vex.json
 vexreach scan ./my-app --enrich --extract-symbols --patch-dir ./patches --dependency-source ./vendor_src --analyze --attack-paths --emit-vex --output ./out
 ```
 
+### Web console
+`vexreach-console/` is a separate Next.js frontend for the REST API. It lists assessments and shows
+findings, dependencies, OpenVEX output and evidence for each one, and can optionally start new
+assessments. All backend calls run on its server, so tokens never reach the browser.
+```bash
+python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+cd vexreach-console && cp .env.example .env.local && npm install && npm run dev   # http://localhost:3001
+```
+See [vexreach-console/README.md](vexreach-console/README.md) for configuration and the read-only default.
+
 For detailed documentation, see:
 - [Project Status](docs/development/PROJECT_STATUS.md)
 - [Discovery Engine Guide](docs/development/DISCOVERY_ENGINE.md)

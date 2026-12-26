@@ -55,6 +55,33 @@ services:
       - ALL
     restart: unless-stopped
 
+  # Operator console (profile "console"): `docker compose --profile console up --build`.
+  # Server-rendered; only the console server calls the API, over the compose network.
+  # Read-only unless VEXREACH_CONSOLE_ENABLE_WRITES=true. It has no login of its own, so
+  # it stays on loopback. Tokens come from your shell or deploy/docker/.env.
+  vexreach-console:
+    build:
+      context: ../../vexreach-console
+    profiles: ["console"]
+    depends_on:
+      - vexreach-api
+    environment:
+      VEXREACH_API_BASE_URL: http://vexreach-api:8000
+      VEXREACH_API_TOKEN: ${VEXREACH_CONSOLE_API_TOKEN:-}
+      VEXREACH_CONSOLE_ENABLE_WRITES: ${VEXREACH_CONSOLE_ENABLE_WRITES:-false}
+      VEXREACH_CONSOLE_OPERATOR_TOKEN: ${VEXREACH_CONSOLE_OPERATOR_TOKEN:-}
+    ports:
+      - "127.0.0.1:3001:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+      - /app/.next/cache:uid=10001,gid=10001,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
   vexreach-worker:
     build:
       context: ../..
