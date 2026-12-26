@@ -70,6 +70,8 @@ services:
       VEXREACH_API_TOKEN: ${VEXREACH_CONSOLE_API_TOKEN:-}
       VEXREACH_CONSOLE_ENABLE_WRITES: ${VEXREACH_CONSOLE_ENABLE_WRITES:-false}
       VEXREACH_CONSOLE_OPERATOR_TOKEN: ${VEXREACH_CONSOLE_OPERATOR_TOKEN:-}
+      # Optional here (the port is bound to localhost); set it to require sign-in.
+      VEXREACH_CONSOLE_ACCESS_KEY: ${VEXREACH_CONSOLE_ACCESS_KEY:-}
     ports:
       - "127.0.0.1:3002:3000"
     read_only: true

@@ -16,6 +16,7 @@ const config: Config = {
         },
       },
       fontFamily: {
+        display: ["var(--font-display)", "Inter", "system-ui", "sans-serif"],
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ['"JetBrains Mono"', '"Cascadia Code"', "Consolas", "monospace"],
       },

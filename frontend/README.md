@@ -33,7 +33,7 @@ Each app is its own Vercel project, imported from this repository.
 
 | Project | Variables |
 |---------|-----------|
-| `vexreach-console` | `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Leave `VEXREACH_CONSOLE_ENABLE_WRITES` unset: a Vercel URL is public and the console has no login. If you add a custom domain, list it in `VEXREACH_CONSOLE_ALLOWED_HOSTS`. The `*.vercel.app` deployment hostnames are allowed automatically. |
+| `vexreach-console` | **`VEXREACH_CONSOLE_ACCESS_KEY`** = a long random key (16+ characters, e.g. `openssl rand -base64 32`); without it the deployed console stays locked. `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Keep `VEXREACH_CONSOLE_ENABLE_WRITES` unset unless everyone who has the key may start scans. If you add a custom domain, list it in `VEXREACH_CONSOLE_ALLOWED_HOSTS`. The `*.vercel.app` deployment hostnames are allowed automatically. |
 | `vexreach-web` | `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` (viewer); optional `NEXT_PUBLIC_VEXREACH_*` links |
 | `relay-web` | optional `RELAY_PROMETHEUS_URL`; optional `NEXT_PUBLIC_PROTOCOL_*` and `NEXT_PUBLIC_RELAY_API_BASE_URL` (build-time, public) |
 

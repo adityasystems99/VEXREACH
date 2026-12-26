@@ -14,7 +14,274 @@ a {
   @apply transition-colors;
 }
 
-input[type="text"],
+input[type="text"]:not(.vx-input),
 select {
   @apply rounded-md border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-sm text-slate-200 outline-none focus:border-signal-blue;
+}
+
+/* ---------------------------------------------------------------- sign-in page */
+
+.vx-login {
+  background: #0c0a10;
+  color: #efe9f7;
+}
+
+.vx-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(55% 55% at 70% 45%, rgba(147, 51, 234, 0.2), transparent 70%),
+    radial-gradient(35% 40% at 12% 88%, rgba(181, 123, 255, 0.09), transparent 70%),
+    radial-gradient(120% 95% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.7));
+}
+.vx-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 70% 60% at 62% 45%, #000 25%, transparent 75%);
+}
+
+.vx-scene canvas {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.vx-scene[data-ready="true"] canvas {
+  opacity: 1;
+}
+
+.vx-pill,
+.vx-you {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  transition: opacity 0.4s ease;
+}
+.vx-pill {
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(42, 37, 48, 0.72);
+  padding: 0.45rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #f3ecff;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+.vx-you {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #c084fc;
+  text-shadow: 0 0 12px rgba(192, 132, 252, 0.8);
+}
+
+.vx-tilt {
+  transform-style: preserve-3d;
+  will-change: transform;
+  --gx: 50%;
+  --gy: 40%;
+}
+
+.vx-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(160deg, rgba(30, 25, 38, 0.72), rgba(14, 12, 19, 0.62));
+  padding: 2.25rem 2rem 1.75rem;
+  box-shadow:
+    0 40px 120px -30px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(181, 123, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+.vx-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(420px circle at var(--gx) var(--gy), rgba(192, 132, 252, 0.12), transparent 60%);
+}
+.vx-corner {
+  position: absolute;
+  left: 1.1rem;
+  top: 1.1rem;
+  height: 14px;
+  width: 14px;
+  border-left: 1px solid rgba(192, 132, 252, 0.7);
+  border-top: 1px solid rgba(192, 132, 252, 0.7);
+}
+
+.vx-dot {
+  position: relative;
+  height: 7px;
+  width: 7px;
+  border-radius: 9999px;
+  background: #c084fc;
+  box-shadow: 0 0 10px #c084fc;
+}
+.vx-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1px solid #c084fc;
+  animation: vx-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.vx-gradient-text {
+  background: linear-gradient(100deg, #f3ecff 0%, #c084fc 45%, #a78bfa 70%, #f3ecff 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vx-shimmer 7s ease-in-out infinite alternate;
+}
+
+.vx-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 6, 12, 0.55);
+  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+.vx-field:focus-within {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: rgba(14, 10, 20, 0.7);
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.14), 0 0 40px -8px rgba(168, 85, 247, 0.45);
+}
+.vx-input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0.6rem 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: #f6f1fb;
+  outline: none;
+}
+.vx-input::placeholder {
+  color: rgba(237, 228, 250, 0.3);
+}
+
+.vx-btn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  padding: 0.85rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(110deg, #6d28d9, #9333ea 40%, #c084fc 50%, #9333ea 60%, #6d28d9);
+  background-size: 250% 100%;
+  box-shadow: 0 12px 40px -12px rgba(147, 51, 234, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  animation: vx-shimmer 5s linear infinite;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+.vx-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 50px -12px rgba(168, 85, 247, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.vx-btn:active {
+  transform: translateY(0);
+}
+.vx-btn:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+.vx-btn:focus-visible,
+.vx-field button:focus-visible {
+  outline: 2px solid #e9d5ff;
+  outline-offset: 2px;
+}
+
+.vx-spinner {
+  height: 15px;
+  width: 15px;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: vx-spin 0.7s linear infinite;
+}
+
+.vx-notice {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 6, 12, 0.45);
+  padding: 1rem 1.1rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.vx-notice code {
+  font-family: theme("fontFamily.mono");
+  font-size: 0.78rem;
+  color: #e9d5ff;
+}
+
+.vx-rise {
+  animation: vx-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0s);
+}
+.vx-shake {
+  animation: vx-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes vx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes vx-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+@keyframes vx-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+@keyframes vx-ping {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes vx-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-rise,
+  .vx-shake,
+  .vx-btn,
+  .vx-gradient-text,
+  .vx-dot::after {
+    animation: none !important;
+  }
+  .vx-scene canvas {
+    transition: none;
+  }
 }
