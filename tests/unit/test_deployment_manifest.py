@@ -81,11 +81,13 @@ def test_secrets_are_placeholders_and_never_public(manifest):
 
 
 def test_web_variables_are_read_by_the_code(manifest):
-    for comp_id, src in (("vexreach-web", "vexreach-web/src"), ("relay-web", "relay-web/src")):
+    for comp_id in ("vexreach-web", "relay-web"):
         comp = next(c for c in _components(manifest) if c["id"] == comp_id)
+        src = REPO / comp["build"]["root_directory"].strip("/") / "src"
+        assert src.is_dir(), f"{comp_id}: {src} is missing"
         code = "\n".join(
             p.read_text(encoding="utf-8", errors="ignore")
-            for p in (REPO / src).rglob("*")
+            for p in src.rglob("*")
             if p.suffix in {".ts", ".tsx"}
         )
         for var in comp["environment"]:

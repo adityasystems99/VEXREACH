@@ -1,7 +1,7 @@
 # VEXReach Console (`vexreach-console`)
 
 An operator console for the VEXReach FastAPI v1 backend (`apps/api`). It is a separate app from
-the marketing site in `vexreach-web/`.
+the marketing site in `frontend/vexreach-web/`.
 
 | Page | Backend endpoints |
 |------|-------------------|
@@ -32,10 +32,10 @@ request is made.
 python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 
 # 2. Console
-cd vexreach-console
+cd frontend/vexreach-console
 cp .env.example .env.local      # then edit
 npm install
-npm run dev                     # http://localhost:3001
+npm run dev                     # http://localhost:3002
 ```
 
 | Variable | Purpose |
@@ -60,9 +60,9 @@ npm run build
 ## Container
 
 ```bash
-docker build -t vexreach-console:local vexreach-console
+docker build -t vexreach-console:local frontend/vexreach-console
 docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
-  -p 127.0.0.1:3001:3000 \
+  -p 127.0.0.1:3002:3000 \
   -e VEXREACH_API_BASE_URL=http://<api-host>:8000 -e VEXREACH_API_TOKEN=<viewer key> \
   vexreach-console:local
 ```

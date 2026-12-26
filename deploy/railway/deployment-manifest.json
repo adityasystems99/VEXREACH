@@ -116,7 +116,7 @@
       "railway_service_name": "vexreach-web",
       "language": "Node 24 / Next.js",
       "build": {
-        "root_directory": "/vexreach-web",
+        "root_directory": "/frontend/vexreach-web",
         "builder": "Dockerfile",
         "dockerfile": "Dockerfile",
         "notes": "NEXT_PUBLIC_* values are baked in at build time: set them before the first build and rebuild after changing them."
@@ -152,7 +152,7 @@
       "railway_service_name": "relay-web",
       "language": "Node 24 / Next.js",
       "build": {
-        "root_directory": "/relay-web",
+        "root_directory": "/frontend/relay-web",
         "builder": "Dockerfile",
         "dockerfile": "Dockerfile",
         "notes": "NEXT_PUBLIC_* values are baked in at build time."
@@ -191,7 +191,7 @@
       "railway_service_name": null,
       "language": "Vite / JavaScript",
       "build": {
-        "root_directory": "/relay-site",
+        "root_directory": "/frontend/relay-site",
         "builder": "none (no Dockerfile)",
         "commands": ["npm ci", "npm run build"],
         "output": "dist/"
@@ -210,7 +210,7 @@
       "railway_service_name": null,
       "language": "Vite / JavaScript",
       "build": {
-        "root_directory": "/relay-launch",
+        "root_directory": "/frontend/relay-launch",
         "builder": "none (no Dockerfile)",
         "commands": ["npm ci", "npm run build"],
         "output": "dist/"

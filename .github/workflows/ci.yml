@@ -106,7 +106,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build production image
-        run: docker build -t "${{ matrix.app }}:ci" "${{ matrix.app }}"
+        run: docker build -t "${{ matrix.app }}:ci" "frontend/${{ matrix.app }}"
       - name: Runtime image checks (non-root, no dev dependencies, no env files)
         run: |
           test "$(docker run --rm --entrypoint id "${{ matrix.app }}:ci" -u)" = "10001"

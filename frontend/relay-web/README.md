@@ -17,7 +17,7 @@ An isolated Next.js + TypeScript + Tailwind CSS + Framer Motion + GSAP ScrollTri
 ## Installation & Execution
 
 ```bash
-cd relay-web
+cd frontend/relay-web
 cp .env.example .env.local
 npm install
 npm run dev
@@ -54,7 +54,7 @@ traced production dependencies, runs as uid 10001 with root-owned read-only appl
 and has a `HEALTHCHECK` on the prerendered landing page (web server liveness only).
 
 ```bash
-docker build -t relay-web:local relay-web
+docker build -t relay-web:local frontend/relay-web
 docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
   -p 127.0.0.1:3001:3001 \
   -e RELAY_PROMETHEUS_URL=http://<prometheus-host>:9090 \

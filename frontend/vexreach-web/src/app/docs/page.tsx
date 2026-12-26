@@ -50,7 +50,7 @@ export default function VEXReachDocsPage() {
 .\\.venv\\Scripts\\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 
 # Terminal 2 — Start VEXReach Web Frontend
-cd vexreach-web
+cd frontend/vexreach-web
 npm run dev`}
             </pre>
           </article>
@@ -85,7 +85,7 @@ npm run dev`}
               <code className="font-mono text-xs text-signal-ice">
                 NEXT_PUBLIC_VEXREACH_DOCS_URL
               </code>{" "}
-              in <code className="font-mono text-xs">vexreach-web/.env.example</code>. See repository <code className="font-mono text-xs">CONTRIBUTING.md</code> and <code className="font-mono text-xs">docs/api/API_GUIDE.md</code>.
+              in <code className="font-mono text-xs">frontend/vexreach-web/.env.example</code>. See repository <code className="font-mono text-xs">CONTRIBUTING.md</code> and <code className="font-mono text-xs">docs/api/API_GUIDE.md</code>.
             </p>
           </article>
         </section>

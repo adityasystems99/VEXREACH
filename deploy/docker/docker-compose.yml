@@ -36,7 +36,7 @@ services:
   # deploy/docker/.env) is read server-side only and never reaches the browser bundle.
   vexreach-web:
     build:
-      context: ../../vexreach-web
+      context: ../../frontend/vexreach-web
     profiles: ["web"]
     depends_on:
       - vexreach-api
@@ -61,7 +61,7 @@ services:
   # it stays on loopback. Tokens come from your shell or deploy/docker/.env.
   vexreach-console:
     build:
-      context: ../../vexreach-console
+      context: ../../frontend/vexreach-console
     profiles: ["console"]
     depends_on:
       - vexreach-api
@@ -71,7 +71,7 @@ services:
       VEXREACH_CONSOLE_ENABLE_WRITES: ${VEXREACH_CONSOLE_ENABLE_WRITES:-false}
       VEXREACH_CONSOLE_OPERATOR_TOKEN: ${VEXREACH_CONSOLE_OPERATOR_TOKEN:-}
     ports:
-      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:3002:3000"
     read_only: true
     tmpfs:
       - /tmp:noexec,nosuid,size=64m

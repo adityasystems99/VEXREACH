@@ -6,7 +6,7 @@ Isolated Next.js + TypeScript + Tailwind CSS + Framer Motion + GSAP ScrollTrigge
 
 ### 1. Standalone Mode (No Backend Required)
 ```bash
-cd vexreach-web
+cd frontend/vexreach-web
 npm install
 npm run dev
 ```
@@ -22,13 +22,13 @@ Start the VEXReach REST backend (from repository root):
 ```bash
 .\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
 ```
-In `vexreach-web/.env.local` (see `.env.example`):
+In `frontend/vexreach-web/.env.local` (see `.env.example`):
 ```env
 VEXREACH_API_BASE_URL=http://127.0.0.1:8000
 # Only if the backend runs with VEXREACH_API_AUTH_ENABLED=true; use a viewer-role token.
 VEXREACH_API_TOKEN=
 ```
-Then run `npm run dev` inside `vexreach-web/` and open `http://localhost:3000`. The `#integration`
+Then run `npm run dev` inside `frontend/vexreach-web/` and open `http://localhost:3000`. The `#integration`
 section shows live `/healthz`, `/api/v1/integrations` and `/api/v1/assessments` data, or falls back to
 the labelled simulated mode when no backend is configured or reachable.
 
@@ -47,7 +47,7 @@ landing page. That check covers this web server only; backend status is reported
 `/api/vexreach/healthz`.
 
 ```bash
-docker build -t vexreach-web:local vexreach-web
+docker build -t vexreach-web:local frontend/vexreach-web
 docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
   -p 127.0.0.1:3000:3000 \
   -e VEXREACH_API_BASE_URL=http://<api-host>:8000 \

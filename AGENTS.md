@@ -13,7 +13,7 @@ Two independent subsystems share one repository. Keep their security boundaries 
 | `packages/core/analysis/go_worker`, `operators/` | Go static-reachability worker, Kubernetes operator | Go |
 | `private-relay/` | Three-hop Noise relay: 7 crates `protocol`, `crypto`, `network`, `relay`, `client`, `cli`, `intelligence` | Rust (stable, pinned in `rust-toolchain.toml`) |
 | `private-relay/k8s/` | kind deployment, Calico NetworkPolicies, Prometheus, Grafana | Kustomize |
-| `relay-site/`, `relay-web/`, `relay-launch/`, `vexreach-web/` | Frontends; only `relay-site/` is (partially) tracked. Do not commit the untracked ones without the owner's instruction. | Vite / JS |
+| `frontend/` | Frontends, each self-contained with its own `package.json` and lockfile: `vexreach-console` (operator console for the API), `vexreach-web`, `relay-web`, `relay-site`, `relay-launch`. See `frontend/README.md`. | Next.js / Vite |
 
 ## 2. Development commands
 
