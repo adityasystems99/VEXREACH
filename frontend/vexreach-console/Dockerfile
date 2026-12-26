@@ -3,7 +3,7 @@
 # Build (from this directory):
 #   docker build -t vexreach-console:local .
 # Run:
-#   docker run --rm -p 127.0.0.1:3001:3000 \
+#   docker run --rm -p 127.0.0.1:3002:3000 \
 #     -e VEXREACH_API_BASE_URL=http://<api-host>:8000 -e VEXREACH_API_TOKEN=<viewer token> \
 #     vexreach-console:local
 #

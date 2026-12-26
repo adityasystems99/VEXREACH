@@ -33,7 +33,7 @@ Each app is its own Vercel project, imported from this repository.
 
 | Project | Variables |
 |---------|-----------|
-| `vexreach-console` | `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Leave `VEXREACH_CONSOLE_ENABLE_WRITES` unset: a Vercel URL is public and the console has no login. |
+| `vexreach-console` | `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Leave `VEXREACH_CONSOLE_ENABLE_WRITES` unset: a Vercel URL is public and the console has no login. If you add a custom domain, list it in `VEXREACH_CONSOLE_ALLOWED_HOSTS`. The `*.vercel.app` deployment hostnames are allowed automatically. |
 | `vexreach-web` | `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` (viewer); optional `NEXT_PUBLIC_VEXREACH_*` links |
 | `relay-web` | optional `RELAY_PROMETHEUS_URL`; optional `NEXT_PUBLIC_PROTOCOL_*` and `NEXT_PUBLIC_RELAY_API_BASE_URL` (build-time, public) |
 
@@ -45,5 +45,5 @@ Other deployment wiring for these apps lives outside this folder:
 - CI image builds: the `frontend-images` matrix in `.github/workflows/ci.yml`. The `relay-site`
   build runs in `.github/workflows/private-relay.yml`.
 - Local containers: `deploy/docker/docker-compose.yml`, profiles `web` and `console`.
-- Railway: `deploy/railway/deployment-manifest.json`. Each service's root directory is
-  `/frontend/<app>`.
+- Railway: `deploy/railway/deployment-manifest.json` lists `vexreach-web`, `relay-web`, `relay-site`
+  and `relay-launch` with root directory `/frontend/<app>`. `vexreach-console` has no Railway entry.
