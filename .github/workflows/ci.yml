@@ -170,6 +170,13 @@ jobs:
             return 1
           }
           start_api
+          for attempt in $(seq 1 40); do
+            health="$(docker inspect --format '{{.State.Health.Status}}' vexreach-api-ci)"
+            [ "$health" = healthy ] && break
+            [ "$health" = unhealthy ] && break
+            sleep 2
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' vexreach-api-ci)" = healthy
           python -c "import json; d=json.load(open('readyz.json')); assert d['status']=='ready' and all(d['checks'].values()), d"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/api/v1/integrations)" = "401"
           curl --fail --silent -H "Authorization: Bearer ci-viewer" \

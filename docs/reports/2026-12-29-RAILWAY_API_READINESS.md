@@ -55,7 +55,7 @@ GitHub App permissions.
 | `uvx ruff==0.17.7 check docker-entrypoint.py tests\unit\test_deployment_manifest.py` | exit 0; all checks passed |
 | `docker run --rm --entrypoint sh vexreach-api:railway-readiness-20261229-002 -c 'command -v trivy && trivy --version && test -x /usr/local/bin/vexreach-go-analyze'` | exit 0; Trivy 0.70.0 and executable Go analyzer present |
 | `docker run --rm --entrypoint /usr/local/bin/vexreach-go-analyze vexreach-api:railway-readiness-20261229-002 --target /app/packages/core/analysis/go_worker` | exit 0; six Go files parsed, zero failures |
-| Temporary-volume Docker smoke test | exit 0; dynamic `PORT`, `/readyz`, auth 401/200, UID 10001, ownership repair of root-owned volume data, and persistence across container restart passed |
+| Temporary-volume Docker smoke test | exit 0; dynamic `PORT`, `/healthz`, Docker health status `healthy`, `/readyz`, auth 401/200, UID 10001, ownership repair of root-owned volume data, and persistence across container restart passed |
 | `python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml', encoding='utf-8')); print('CI workflow YAML parsed')"` | exit 0 |
 
 Railway-side deployment and live endpoint verification remain pending.
