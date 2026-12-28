@@ -51,12 +51,46 @@ export function writesEnabled(): boolean {
 
 /**
  * Backend messages are shown to every console visitor, who may not be trusted with
- * server internals: drop " at <absolute path>" suffixes and mask remaining paths.
+ * server internals: drop an " at <absolute path>" suffix and mask remaining paths.
+ *
+ * Masked, in this order:
+ * - an absolute path in quotes, spaces included, up to the closing quote or to ": " (the
+ *   message going on: a Windows name cannot hold ":"). Python quotes paths in f-strings with
+ *   '...' and in OSError text with repr() (doubled backslashes; "..." when the path holds a ');
+ * - an unquoted Windows path with backslashes (drive, UNC, or a \\?\ or \\.\ prefix) through
+ *   its last backslash before a character no Windows path holds (: * ? " < > |), so folders
+ *   with spaces are covered; its last name stops at a space or quote;
+ * - an unquoted path with forward slashes (C:/..., or POSIX with two or more segments), up to
+ *   the first space or quote.
+ * Relative paths and one-segment ones ("/healthz", "and/or") are left alone. Every pattern
+ * runs in linear time: messages can be up to MAX_BODY_BYTES.
  */
 export function redactPaths(message: string): string {
-  return message
-    .replace(/\s+at\s+(?:[A-Za-z]:[\\/]|\/)\S.*$/, "")
-    .replace(/(?<![\w.])(?:[A-Za-z]:[\\/]|\/(?=[^\s/'"]+\/))[^\s'"]*/g, "[path]");
+  return (
+    dropAtSuffix(message)
+      .replace(
+        /(["'])(?:[A-Za-z]:[\\/]|\\\\(?=\\*[^\s\\/'"]+[\\/])|\/(?=(?:(?!\1)[^/\r\n])*\/))(?:(?!\1|:\s)[^\r\n])*(?=\1|:\s)/g,
+        "$1[path]",
+      )
+      // An apostrophe inside a '...'-quoted path ended the quote above early: a quote
+      // followed by a letter is part of the path, which goes on to the next quote.
+      .replace(/'\[path\]'(?=\w)(?:[^'\r\n]*'(?=\w))*[^'\r\n]*'/g, "'[path]'")
+      .replace(
+        /(?<![\w.])(?:[A-Za-z]:\\|\\\\[?.]\\[A-Za-z]:\\|\\\\(?:[?.]\\(?:UNC\\)?)?(?=[^\s\\/:'"]+\\))(?:[^:"<>|?*\r\n]*\\)?[^\s'":<>|?*]*/g,
+        "[path]",
+      )
+      .replace(/(?<![\w.])(?:[A-Za-z]:\/|\/(?=[^\s/'"]+\/))[^\s'"]*/g, "[path]")
+  );
+}
+
+// " at <absolute path>" and the rest of the line, on the last line only (as a $ without the
+// m flag would). Only that line is scanned, and (?<!\s) tries each run of spaces once, so a
+// long message cannot make this backtrack.
+function dropAtSuffix(message: string): string {
+  const start = message.lastIndexOf("\n") + 1;
+  const last = message.slice(start);
+  const kept = last.replace(/(?<!\s)\s+at\s+(?:[A-Za-z]:[\\/]|\\\\(?=\\*[^\s\\/'"]+[\\/])|\/)\S.*$/, "");
+  return kept === last ? message : (message.slice(0, start) + kept).trimEnd();
 }
 
 function errorMessage(status: number, body: unknown, write: boolean, tokenSet: boolean): string {
@@ -73,11 +107,10 @@ function errorMessage(status: number, body: unknown, write: boolean, tokenSet: b
     const b = body as { detail?: unknown; message?: unknown; error_code?: unknown };
     if (typeof b.detail === "string") return redactPaths(b.detail);
     if (Array.isArray(b.detail)) {
-      return redactPaths(
-        b.detail
-          .map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : String(d)))
-          .join("; "),
-      );
+      // Each entry on its own, so one entry's path cannot run into the next.
+      return b.detail
+        .map((d) => redactPaths(d && typeof d === "object" && "msg" in d ? String(d.msg) : String(d)))
+        .join("; ");
     }
     if (typeof b.message === "string") return redactPaths(b.message);
     if (typeof b.error_code === "string") return b.error_code;
