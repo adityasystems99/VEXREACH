@@ -23,7 +23,8 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_OUTPUT=standalone
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# Unit tests (node:test, no extra dependencies) gate the image, so CI's image build runs them.
+RUN npm test && npm run build
 
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
