@@ -6,7 +6,7 @@ the marketing site in `frontend/vexreach-web/`.
 | Page | Backend endpoints |
 |------|-------------------|
 | `/`: overview dashboard (see [Dashboard](#dashboard)): backend status, key figures, scan outcomes, pipeline coverage, readiness, integrations, and the assessment list (filter by scan status, paginated) | `/healthz`, `/readyz`, `/api/v1/integrations`, `/api/v1/assessments` |
-| `/assessments/{id}`: findings, with each assertion (dependency, candidate symbol, static path, runtime) shown separately and filterable by severity, reachability and OpenVEX status | `/api/v1/assessments/{id}`, `…/vulnerabilities` |
+| `/assessments/{id}` (see [Assessment page](#assessment-page)): scan header, key figures, OpenVEX / severity / reachability breakdowns, and the findings table, with each assertion (dependency, candidate symbol, static path, runtime) shown separately and filterable by severity, reachability and OpenVEX status | `/api/v1/assessments/{id}`, `…/vulnerabilities` |
 | Dependencies tab (filter by ecosystem and scope) | `…/dependencies` |
 | OpenVEX tab, with JSON download at `/assessments/{id}/openvex.json` | `…/openvex` |
 | Reachability, Attack paths, Risk, Policy evaluation and OpenVEX history tabs (raw JSON) | `…/reachability`, `…/attack-paths`, `…/risk`, `…/policy-evaluation`, `…/history` |
@@ -16,6 +16,29 @@ the marketing site in `frontend/vexreach-web/`.
 
 The console only displays verdicts. OpenVEX status always comes from the backend's deterministic
 policy (`packages/core/policies/vex_policy.py`), and the console never computes or changes one.
+
+## Assessment page
+
+`/assessments/{id}` uses the same neural theme as the dashboard: the brain in the header
+takes its colour from the scan status, and the tabs sit below the figures.
+
+- **Header**: target, id, scan and SBOM status, start time and duration, which pipeline
+  stages ran (a stage counts as run when the assessment holds its result), and the scan's
+  errors and warnings (file paths masked).
+- **Key figures**: vulnerability matches, packages, and how many findings the backend's
+  policy marked *affected* and *under investigation*.
+- **Breakdowns**: OpenVEX status (a segmented bar with legend and table view), severity and
+  reachability state (a meter per value). Every value is printed.
+- **Tabs**: findings, dependencies, OpenVEX, the raw JSON tabs, and evidence. A stage tab
+  for a stage that has not run says so ("No risk data") instead of showing an error.
+
+The breakdowns count the findings the backend returns, read 500 at a time, up to 2,000. For
+more than that, they say "first 2,000 of N" and the counts that depend on the sample show a
+lower bound (≥). A failed scan has no finding data and shows a dash; a scan that did not
+complete shows lower bounds. A value the console does not recognise is counted as "other", a
+missing one as "No statement" or "not analysed", and neither is folded into a known status.
+All of these are counts of what the backend decided: none is, or changes, an OpenVEX verdict.
+The figure logic is in `src/lib/assessment.ts` (pure functions, unit-tested with `npm test`).
 
 ## Dashboard
 
@@ -127,7 +150,7 @@ console at `http://localhost:3002` so the session cookie stays on one host. Real
 
 ```bash
 npm run typecheck
-npm test            # node:test unit tests: dashboard figures, path masking (Node 23.6+ or 22.18+; no dependencies)
+npm test            # node:test unit tests: dashboard and assessment figures, path masking (Node 23.6+ or 22.18+; no dependencies)
 npm run build
 ```
 
@@ -161,6 +184,7 @@ which reports on this web server only and never contacts the backend. With compo
   backslash on the same line can extend the mask over text between. One-segment paths (`/data`)
   and relative paths are not masked; URLs with a path are masked like paths (`https:/[path]`).
 - Reachability, attack-path, risk, policy and history data are shown as raw JSON, not visualised.
+- Assessment-page breakdowns read at most 2,000 findings. Beyond that they are a labelled sample.
 - Dashboard figures cover at most the newest 200 assessments (the API's page-size limit).
   Older assessments count toward the total but not toward the breakdowns.
 - The Railway deployment manifest (`deploy/railway/deployment-manifest.json`) does not list this
