@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apiGet, routeId } from "@/lib/backend";
+import { apiGet, redactPaths, routeId } from "@/lib/backend";
 import { formatDate } from "@/lib/format";
 import type { JobStatusResponse } from "@/lib/types";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -53,7 +53,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           {job.error && (
             <>
               <dt className="text-slate-500">Error</dt>
-              <dd className="text-xs text-red-300">{job.error}</dd>
+              {/* str(exc) from the backend pipeline: mask file paths like every other backend message. */}
+              <dd className="text-xs text-red-300">{redactPaths(job.error)}</dd>
             </>
           )}
         </dl>
