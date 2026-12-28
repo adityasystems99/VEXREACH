@@ -5,7 +5,7 @@ the marketing site in `frontend/vexreach-web/`.
 
 | Page | Backend endpoints |
 |------|-------------------|
-| `/`: backend health, readiness, integrations, assessment list (filter by scan status, paginated) | `/healthz`, `/readyz`, `/api/v1/integrations`, `/api/v1/assessments` |
+| `/`: overview dashboard (see [Dashboard](#dashboard)): backend status, key figures, scan outcomes, pipeline coverage, readiness, integrations, and the assessment list (filter by scan status, paginated) | `/healthz`, `/readyz`, `/api/v1/integrations`, `/api/v1/assessments` |
 | `/assessments/{id}`: findings, with each assertion (dependency, candidate symbol, static path, runtime) shown separately and filterable by severity, reachability and OpenVEX status | `/api/v1/assessments/{id}`, `…/vulnerabilities` |
 | Dependencies tab (filter by ecosystem and scope) | `…/dependencies` |
 | OpenVEX tab, with JSON download at `/assessments/{id}/openvex.json` | `…/openvex` |
@@ -16,6 +16,39 @@ the marketing site in `frontend/vexreach-web/`.
 
 The console only displays verdicts. OpenVEX status always comes from the backend's deterministic
 policy (`packages/core/policies/vex_policy.py`), and the console never computes or changes one.
+
+## Dashboard
+
+The overview page uses the same dark "neural" theme as the sign-in page.
+
+- **Status chips** for backend, readiness and integrations. A particle brain in the hero
+  follows backend health: violet when ready, amber when degraded, a scattered rose cloud when
+  the backend can't be reached.
+- **Key figures**: number of assessments (and how many started in the last 7 days), the
+  latest assessment, the vulnerability matches of the latest completed scan with a trend of
+  the last 12 completed scans, and the share of complete SBOMs. Failed and partial scans are
+  left out of the matches: a failed scan stores no vulnerabilities, so its 0 means "no data".
+- **Scan outcomes** (completed / partial / failed as a segmented bar; the legend gives each
+  count and share, and there is a table view), the latest scans that did not complete, and
+  **pipeline coverage**: how many assessments reached intelligence, reachability, attack
+  paths, risk and OpenVEX.
+- **Backend and integrations** cards, then the **assessment table**.
+
+The figures come from the newest 200 assessments, which is the most the API returns in one
+page. When the backend holds more, cards say "newest 200 of N", and "last 7 days" shows
+"200+" if all 200 are that recent. Every figure is a count of what the backend reported.
+None of them is, or changes, an OpenVEX verdict. Percentages never round to 100% for a part
+that is not the whole, or to 0% for one that is not empty. If the backend is unreachable, the
+page shows one error instead of an error in every card. The readiness check
+`auth_configured` is labelled "Auth settings valid": the backend reports it as true when API
+auth is off, as well as when it is on with keys set.
+
+The figure logic is in `src/lib/dashboard.ts` (pure functions, unit-tested with `npm test`).
+Status colours always come with an icon and a label. No value is shown only on hover: the
+bar's values are in its legend and table, and the trend's values are in its accessible name.
+The trend is one keyboard stop: the arrow keys, Home and End read each point, and Escape
+clears the readout. Under `prefers-reduced-motion`, animations stop and the scene renders
+still frames.
 
 ## How it connects
 
@@ -80,9 +113,10 @@ With `VEXREACH_CONSOLE_ACCESS_KEY` set, every page except `/login` and `/livez` 
   console's viewer (and, with writes on, operator) token.
 
 The sign-in page draws a particle brain, a drifting constellation network and orbit rings with
-three.js. It is decorative, makes no requests, loads three.js only on `/login` after first
-paint, renders a single still frame under `prefers-reduced-motion`, and falls back to a CSS
-backdrop without WebGL. The brain parts around the pointer, and the scene tilts with it (or with
+three.js (the dashboard uses a lighter version of the same scene). The scene is decorative and
+makes no requests. three.js loads only on `/login` and `/`, after first paint. The scene renders
+a single still frame under `prefers-reduced-motion` and falls back to a CSS backdrop without
+WebGL. The brain parts around the pointer, and the scene tilts with it (or with
 device tilt on phones). Typing fires synapse pulses, and a wrong key flashes the brain rose.
 
 With `next start` on `127.0.0.1`, Next.js rewrites middleware redirects to `localhost`. Open the
@@ -93,8 +127,11 @@ console at `http://localhost:3002` so the session cookie stays on one host. Real
 
 ```bash
 npm run typecheck
+npm test            # node:test unit tests: dashboard figures, path masking (Node 23.6+ or 22.18+; no dependencies)
 npm run build
 ```
+
+The container build runs `npm test` before `npm run build`, so a failing test fails the image.
 
 ## Container
 
@@ -113,8 +150,18 @@ which reports on this web server only and never contacts the backend. With compo
 ## Limitations
 
 - Sign-in is a single shared key, with no user accounts, roles or audit trail of who signed in.
-- The Evidence tab shows the backend's evidence directory path, because the API returns it.
-  Error messages from the backend have file paths removed.
+- Paths the API returns as data are shown as they are: target paths (assessment table and
+  header, job page), the Evidence tab's evidence directory, and everything in the raw JSON tabs.
+- Other messages from the backend (errors, a failed job's error, integration requirements) have
+  absolute file paths masked: a quoted path whole (up to ": " if the message goes on inside the
+  quotes), an unquoted Windows path through its last backslash, and an unquoted path with
+  forward slashes up to its first space or quote. So a name with a space can still partly show
+  in an unquoted path: after the last backslash on Windows (`C:\Users\Jane Doe` shows `Doe`), or
+  after the first space with forward slashes (`/home/Jane Doe/x` shows `Doe/x`). A later
+  backslash on the same line can extend the mask over text between. One-segment paths (`/data`)
+  and relative paths are not masked; URLs with a path are masked like paths (`https:/[path]`).
 - Reachability, attack-path, risk, policy and history data are shown as raw JSON, not visualised.
+- Dashboard figures cover at most the newest 200 assessments (the API's page-size limit).
+  Older assessments count toward the total but not toward the breakdowns.
 - The Railway deployment manifest (`deploy/railway/deployment-manifest.json`) does not list this
   app yet.

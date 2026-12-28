@@ -5,7 +5,7 @@ Every web frontend in this repository lives here. Each app is self-contained: it
 
 | App | What it is | Stack | Dev port | Talks to |
 |-----|------------|-------|----------|----------|
-| [`vexreach-console/`](vexreach-console/README.md) | Operator console: assessments, findings, dependencies, OpenVEX and evidence; can optionally start assessments | Next.js | 3002 | VEXReach API (server-side only) |
+| [`vexreach-console/`](vexreach-console/README.md) | Operator console: overview dashboard, assessments, findings, dependencies, OpenVEX and evidence; can optionally start assessments | Next.js | 3002 | VEXReach API (server-side only) |
 | [`vexreach-web/`](vexreach-web/README.md) | VEXReach product site with a live read-only integration panel | Next.js | 3000 | VEXReach API, through its own read-only proxy |
 | [`relay-web/`](relay-web/README.md) | Private Relay launch and scroll experience | Next.js | 3001 | Prometheus (optional) |
 | [`relay-site/`](relay-site/) | Private Relay static page | Vite | 5173 | — |
