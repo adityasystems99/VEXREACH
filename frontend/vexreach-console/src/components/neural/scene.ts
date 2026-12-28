@@ -1,30 +1,56 @@
 /**
- * "Human intelligence" WebGL scene for the sign-in page (three.js).
+ * "Human intelligence" WebGL scene (three.js), shared by the sign-in page and the dashboard.
  *
  * - A particle brain (cerebrum with folds, cerebellum, brain stem) assembles from a
  *   scattered cloud, breathes, twinkles and parts around the pointer.
  * - A constellation network drifts around it. Synapse pulses travel its edges, and
  *   more fire while the user types or signs in.
- * - Two orbit rings carry labelled pills and a "YOU" node, projected to HTML.
+ * - Two orbit rings carry labelled pills (and, on sign-in, a "YOU" node), projected to HTML.
  * - Everything follows the pointer (or device tilt) with smoothed parallax.
  *
+ * Variants:
+ *   login      the brain sits beside the sign-in card (layout computed from the viewport).
+ *   dashboard  a fixed, page-wide backdrop: a subtler network that shifts with scroll, and a
+ *              brain locked onto an `anchor` element in the page, tinted by `mood`.
+ *
  * Purely decorative: it holds no data and makes no requests. It honours
- * prefers-reduced-motion (one still frame) and frees every GPU resource on stop().
+ * prefers-reduced-motion (still frames, no scroll parallax) and frees every GPU
+ * resource on stop().
  */
 import * as THREE from "three";
 
 export type NeuralSignal = "type" | "pending" | "idle" | "error";
+
+/** Dashboard only: mirrors backend health. */
+export type NeuralMood = "calm" | "warn" | "offline";
 
 export interface SceneOptions {
   host: HTMLElement;
   labels: HTMLElement[];
   you: HTMLElement | null;
   reducedMotion: boolean;
+  variant?: "login" | "dashboard";
+  /** Dashboard: the element whose box the brain is drawn into. */
+  anchor?: HTMLElement | null;
+  mood?: NeuralMood;
+}
+
+export interface SceneController {
+  stop(): void;
+  setMood(mood: NeuralMood): void;
 }
 
 const VIOLET = new THREE.Color("#b57bff");
 const LILAC = new THREE.Color("#f3ecff");
 const ROSE = new THREE.Color("#fb7185");
+const AMBER = new THREE.Color("#f5b971");
+
+const MOODS: Record<NeuralMood, { tint: THREE.Color; core: THREE.Color; pulse: THREE.Color; assemble: number; pulseRate: number }> = {
+  calm: { tint: VIOLET, core: LILAC, pulse: VIOLET, assemble: 1, pulseRate: 1.1 },
+  warn: { tint: AMBER, core: new THREE.Color("#fdf1e2"), pulse: AMBER, assemble: 1, pulseRate: 0.7 },
+  // Unreachable backend: the brain loosens into a drifting cloud and the network quiets.
+  offline: { tint: ROSE, core: new THREE.Color("#e9d9e4"), pulse: ROSE, assemble: 0.58, pulseRate: 0.25 },
+};
 
 /* ---------- deterministic randomness, so every visit draws the same brain ---------- */
 function rng(seed: number) {
@@ -218,12 +244,23 @@ interface Pulse {
 const TRAIL = 6;
 const MAX_PULSES = 28;
 
-export function startScene(opts: SceneOptions): () => void {
-  const { host, labels, you, reducedMotion } = opts;
+export function startScene(opts: SceneOptions): SceneController {
+  const { host, labels, reducedMotion } = opts;
+  const dashboard = opts.variant === "dashboard";
+  const anchor = dashboard ? (opts.anchor ?? null) : null;
+  const you = dashboard ? null : opts.you;
+  let mood: NeuralMood = opts.mood ?? "calm";
   const narrow = () => host.clientWidth < 760;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // The dashboard canvas covers the whole viewport for as long as the page is open: ask for the
+  // power-saving GPU and cap its resolution. The sign-in scene is short-lived and gets the fast one.
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: dashboard ? "low-power" : "high-performance",
+  });
+  const cappedPixelRatio = () => Math.min(window.devicePixelRatio || 1, dashboard ? 1.5 : 2);
+  renderer.setPixelRatio(cappedPixelRatio());
   renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement;
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
@@ -247,12 +284,13 @@ export function startScene(opts: SceneOptions): () => void {
     uError: { value: 0 },
     uAspect: { value: 1 },
     uPointer: { value: new THREE.Vector2(9, 9) },
-    uColorA: { value: LILAC },
-    uColorB: { value: VIOLET },
-    uAlert: { value: ROSE },
+    uColorA: { value: (dashboard ? MOODS[mood].core : LILAC).clone() },
+    uColorB: { value: (dashboard ? MOODS[mood].tint : VIOLET).clone() },
+    uAlert: { value: ROSE.clone() },
   };
+  if (dashboard && reducedMotion) brainUniforms.uAssemble.value = MOODS[mood].assemble;
   const brain = new THREE.Points(
-    track(brainGeometry(narrow() ? 5200 : 9000)),
+    track(brainGeometry(dashboard ? (narrow() ? 3800 : 6500) : narrow() ? 5200 : 9000)),
     track(
       new THREE.ShaderMaterial({
         uniforms: brainUniforms,
@@ -266,6 +304,8 @@ export function startScene(opts: SceneOptions): () => void {
   );
   const brainAnchor = new THREE.Group(); // layout position + scale
   const brainSpin = new THREE.Group(); // pointer-driven rotation
+  // The brain's points span y -1.42…0.98; lift it so the anchor centre is its visual centre.
+  if (dashboard) brainSpin.position.y = 0.2;
   brainSpin.add(brain);
   brainAnchor.add(brainSpin);
   scene.add(brainAnchor);
@@ -319,20 +359,25 @@ export function startScene(opts: SceneOptions): () => void {
 
   /* ---------- constellation network ---------- */
   const rand = rng(42);
-  const nodeCount = narrow() ? 64 : 120;
+  const nodeCount = dashboard ? (narrow() ? 48 : 90) : narrow() ? 64 : 120;
   const nodes: Node[] = [];
   for (let i = 0; i < nodeCount; i++) {
     nodes.push({
-      base: new THREE.Vector3((rand() * 2 - 1) * 9.5, (rand() * 2 - 1) * 5, -6 + rand() * 6.5),
+      // Dashboard: extra field below the fold, so scroll parallax never runs out of nodes.
+      base: new THREE.Vector3(
+        (rand() * 2 - 1) * 9.5,
+        dashboard ? -9 + rand() * 14.5 : (rand() * 2 - 1) * 5,
+        -6 + rand() * 6.5,
+      ),
       amp: 0.08 + rand() * 0.22,
       freq: 0.15 + rand() * 0.35,
       phase: rand() * Math.PI * 2,
       now: new THREE.Vector3(),
     });
   }
-  // The "YOU" node is index nodeCount; its base is set by layout().
-  const youIndex = nodes.length;
-  nodes.push({ base: new THREE.Vector3(), amp: 0.05, freq: 0.3, phase: 0, now: new THREE.Vector3() });
+  // The "YOU" node (sign-in only) is index nodeCount; its base is set by layout().
+  const youIndex = dashboard ? -1 : nodes.length;
+  if (!dashboard) nodes.push({ base: new THREE.Vector3(), amp: 0.05, freq: 0.3, phase: 0, now: new THREE.Vector3() });
 
   const edges: [number, number][] = [];
   const seen = new Set<string>();
@@ -424,7 +469,7 @@ export function startScene(opts: SceneOptions): () => void {
   pulseGeo.setAttribute("position", pulsePosAttr);
   pulseGeo.setAttribute("aAlpha", pulseAlphaAttr);
   pulseGeo.setAttribute("aSize", new THREE.BufferAttribute(pulseSize, 1));
-  const pulseUniforms = { ...pulseUniformsBase(), uColor: { value: VIOLET } };
+  const pulseUniforms = { ...pulseUniformsBase(), uColor: { value: (dashboard ? MOODS[mood].pulse : VIOLET).clone() } };
   const pulsePoints = new THREE.Points(
     pulseGeo,
     track(
@@ -445,11 +490,11 @@ export function startScene(opts: SceneOptions): () => void {
     const slot = pulses.find((p) => !p.alive);
     if (!slot || edges.length === 0) return;
     let e = edge ?? Math.floor(Math.random() * edges.length);
-    if (fromNode !== undefined && adjacency[fromNode].length) {
+    if (fromNode !== undefined && fromNode >= 0 && adjacency[fromNode]?.length) {
       e = adjacency[fromNode][Math.floor(Math.random() * adjacency[fromNode].length)];
     }
     slot.edge = e;
-    slot.forward = fromNode !== undefined ? edges[e][0] === fromNode : Math.random() < 0.5;
+    slot.forward = fromNode !== undefined && fromNode >= 0 ? edges[e][0] === fromNode : Math.random() < 0.5;
     slot.t = 0;
     slot.speed = 0.45 + Math.random() * 0.5;
     slot.alive = true;
@@ -464,23 +509,25 @@ export function startScene(opts: SceneOptions): () => void {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
-    const halfW = halfH * camera.aspect;
-    const wide = width >= 900 && camera.aspect >= 1.1;
-    const s = wide ? Math.min(1.2, halfH * 0.42) : Math.min(1.0, (halfW * 0.62) / 1.45);
-    brainAnchor.scale.setScalar(s);
-    const brainY = wide ? 0.05 : halfH * 0.46;
-    brainAnchor.position.set(wide ? halfW * 0.44 : 0, brainY, 0);
+    if (!dashboard) {
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
+      const halfW = halfH * camera.aspect;
+      const wide = width >= 900 && camera.aspect >= 1.1;
+      const s = wide ? Math.min(1.2, halfH * 0.42) : Math.min(1.0, (halfW * 0.62) / 1.45);
+      brainAnchor.scale.setScalar(s);
+      const brainY = wide ? 0.05 : halfH * 0.46;
+      brainAnchor.position.set(wide ? halfW * 0.44 : 0, brainY, 0);
 
-    // Re-seat the YOU node just past the card's right edge (card: 440px wide, 48/80px from
-    // the left), never inside the brain, and wire it to its nearest neighbours.
-    const cardRightPx = (width >= 1024 ? 80 : 48) + 440 + 60;
-    const youX = wide ? Math.min(-halfW + (cardRightPx / width) * 2 * halfW, halfW * 0.44 - 1.7 * s) : halfW * 0.4;
-    nodes[youIndex].base.set(youX, wide ? -1.25 * s : brainY - 1.5 * s, 0.8);
-    edges.length = youEdgeStart;
-    seen.clear();
-    edges.forEach(([a, b]) => seen.add(a < b ? `${a}-${b}` : `${b}-${a}`));
-    for (const j of nearest(youIndex, 4, nodeCount)) link(youIndex, j);
+      // Re-seat the YOU node just past the card's right edge (card: 440px wide, 48/80px from
+      // the left), never inside the brain, and wire it to its nearest neighbours.
+      const cardRightPx = (width >= 1024 ? 80 : 48) + 440 + 60;
+      const youX = wide ? Math.min(-halfW + (cardRightPx / width) * 2 * halfW, halfW * 0.44 - 1.7 * s) : halfW * 0.4;
+      nodes[youIndex].base.set(youX, wide ? -1.25 * s : brainY - 1.5 * s, 0.8);
+      edges.length = youEdgeStart;
+      seen.clear();
+      edges.forEach(([a, b]) => seen.add(a < b ? `${a}-${b}` : `${b}-${a}`));
+      for (const j of nearest(youIndex, 4, nodeCount)) link(youIndex, j);
+    }
     rebuildAdjacency();
     edgeGeo.setDrawRange(0, edges.length * 2);
 
@@ -492,6 +539,42 @@ export function startScene(opts: SceneOptions): () => void {
     planetUniforms.uScale.value = scale;
   };
   layout();
+
+  /* ---------- dashboard: brain locked to its anchor element ---------- */
+  const ray = new THREE.Vector3();
+  const seatBrain = () => {
+    if (!anchor) return;
+    const r = anchor.getBoundingClientRect();
+    const h = host.getBoundingClientRect();
+    const onScreen = r.width > 0 && r.height > 0 && r.bottom > -r.height * 0.6 && r.top < height + r.height * 0.6;
+    brainAnchor.visible = onScreen;
+    planets.visible = onScreen;
+    if (!onScreen) return;
+    // Cast a ray through the anchor's centre and meet the z = 0 plane, so the brain lands on
+    // the anchor whatever the camera's parallax offset is.
+    const ndcX = ((r.left + r.width / 2 - h.left) / width) * 2 - 1;
+    const ndcY = -(((r.top + r.height / 2 - h.top) / height) * 2 - 1);
+    ray.set(ndcX, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
+    const t = -camera.position.z / ray.z;
+    brainAnchor.position.copy(camera.position).addScaledVector(ray, t);
+    const worldPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z) / height;
+    brainAnchor.scale.setScalar((Math.min(r.height, r.width * 0.72) * 0.6 * worldPerPx) / 2.4);
+  };
+
+  let scrollTarget = dashboard ? window.scrollY : 0;
+  let scroll = scrollTarget;
+  const onScroll = () => {
+    scrollTarget = window.scrollY;
+    if (reducedMotion) requestStill();
+  };
+
+  const applyMood = (dt: number) => {
+    const m = MOODS[mood];
+    const k = dt > 0 ? 1 - Math.exp(-dt * 2.5) : 1;
+    brainUniforms.uColorB.value.lerp(m.tint, k);
+    brainUniforms.uColorA.value.lerp(m.core, k);
+    pulseUniforms.uColor.value.lerp(m.pulse, k);
+  };
 
   /* ---------- input ---------- */
   const pointerTarget = new THREE.Vector2(0, 0);
@@ -551,10 +634,19 @@ export function startScene(opts: SceneOptions): () => void {
     pointer.lerp(pointerTarget, ease);
 
     // Assemble, energy, error flash.
-    // Intro runs on wall-clock time, so slow devices still finish it in about 3 s.
-    brainUniforms.uAssemble.value = Math.min(1, brainUniforms.uAssemble.value + realDt / 2.8);
-    nodeUniforms.uFade.value = Math.min(1, nodeUniforms.uFade.value + realDt / 2.2);
-    edgeMat.opacity = 0.14 * nodeUniforms.uFade.value;
+    // Intro runs on wall-clock time, so slow devices still finish it: about 3 s on the
+    // login page, under 2 s on the dashboard, which people open many times a day.
+    const assembleTarget = dashboard ? MOODS[mood].assemble : 1;
+    const assemble = brainUniforms.uAssemble.value;
+    brainUniforms.uAssemble.value =
+      assemble < assembleTarget
+        ? Math.min(assembleTarget, assemble + realDt / (dashboard ? 1.8 : 2.8))
+        : Math.max(assembleTarget, assemble - realDt / 4);
+    nodeUniforms.uFade.value = Math.min(dashboard ? 0.7 : 1, nodeUniforms.uFade.value + realDt / 2.2);
+    edgeMat.opacity = (dashboard ? 0.15 : 0.14) * nodeUniforms.uFade.value;
+    // Not at dt 0 (a redraw, not a frame): applyMood(0) would snap a mood change that is still
+    // fading in. The colours start at the mood's, and setMood snaps them under reduced motion.
+    if (dashboard && dt > 0) applyMood(dt);
     typeBoost = Math.max(0, typeBoost - dt * 0.6);
     energyTarget = pending ? 1 : typeBoost * 0.6;
     brainUniforms.uEnergy.value += (energyTarget - brainUniforms.uEnergy.value) * (1 - Math.exp(-dt * 3));
@@ -568,11 +660,22 @@ export function startScene(opts: SceneOptions): () => void {
     camera.position.x = pointer.x * 0.5;
     camera.position.y = pointer.y * 0.32;
     camera.lookAt(0, 0, 0);
-    brainSpin.rotation.y = -0.35 + Math.sin(time * 0.12) * 0.42 + pointer.x * 0.55;
+    // Dashboard: the network rises at a fraction of the page's scroll speed (depth), and the
+    // brain turns a little as the page moves. Off under reduced motion.
+    if (dashboard && !reducedMotion) {
+      scroll += (scrollTarget - scroll) * (1 - Math.exp(-dt * 6));
+      network.position.y = Math.min(scroll * 0.0011, 4);
+    }
+    const scrollTurn = dashboard && !reducedMotion ? scroll * 0.0009 : 0;
+    brainSpin.rotation.y = -0.35 + Math.sin(time * 0.12) * 0.42 + pointer.x * 0.55 + scrollTurn;
     brainSpin.rotation.x = 0.06 - pointer.y * 0.28;
     brainSpin.rotation.z = Math.sin(time * 0.2) * 0.03;
     network.rotation.y = pointer.x * 0.06;
     network.rotation.x = -pointer.y * 0.04;
+    if (dashboard) {
+      camera.updateMatrixWorld();
+      seatBrain();
+    }
 
     // Nodes drift.
     nodes.forEach((n, i) => {
@@ -590,7 +693,7 @@ export function startScene(opts: SceneOptions): () => void {
     edgePosAttr.needsUpdate = true;
 
     // Pulses.
-    spawnClock += dt * (pending ? 9 : 1.4 + typeBoost * 4);
+    spawnClock += dt * (dashboard ? MOODS[mood].pulseRate : pending ? 9 : 1.4 + typeBoost * 4);
     while (spawnClock > 1) {
       spawnClock -= 1;
       spawn();
@@ -637,30 +740,64 @@ export function startScene(opts: SceneOptions): () => void {
       const behind = tmp.z < center.z - 0.2;
       projectTo(el, tmp.clone(), behind);
     });
-    projectTo(you, tmp.copy(nodes[youIndex].now).add(new THREE.Vector3(0, -0.42, 0)), false);
+    if (you) projectTo(you, tmp.copy(nodes[youIndex].now).add(new THREE.Vector3(0, -0.42, 0)), false);
+    if (dashboard && !brainAnchor.visible) labels.forEach((el) => (el.style.opacity = "0"));
   };
 
   /* ---------- loop ---------- */
   let raf = 0;
   let last = performance.now();
   const frame = (now: number) => {
-    const elapsed = (now - last) / 1000;
+    // The first rAF timestamp can be earlier than `last`: never step backwards.
+    const elapsed = Math.max(0, (now - last) / 1000);
     last = now;
     update(Math.min(0.05, elapsed), Math.min(0.25, elapsed));
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   };
+  // Draw the current moment: update(0) advances nothing (no time, easing, spawns or mood fade)
+  // but places every body (brain, planets, pills, nodes, edges, pulses) for the current size.
   const still = () => {
     update(0);
     renderer.render(scene, camera);
   };
+  let stillQueued = 0;
+  const requestStill = () => {
+    if (stillQueued) return;
+    stillQueued = requestAnimationFrame(() => {
+      stillQueued = 0;
+      still();
+    });
+  };
 
+  // Resizing clears the drawing buffer, and observers run after this frame's rAF callback, so
+  // redraw at once with still(). Otherwise one blank frame is painted, or, if only the renderer
+  // drew, the brain, planets and pills would show for a frame where the old size put them.
   const ro = new ResizeObserver(() => {
     layout();
-    if (reducedMotion) still();
+    still();
   });
   ro.observe(host);
+
+  // Moving the window to a screen of another pixel density (or zooming) changes
+  // devicePixelRatio without resizing the host: re-apply the capped ratio everywhere.
+  let dprQuery: MediaQueryList | null = null;
+  const onPixelRatio = () => {
+    renderer.setPixelRatio(cappedPixelRatio());
+    const ratio = renderer.getPixelRatio();
+    for (const u of [brainUniforms, nodeUniforms, pulseUniforms, planetUniforms]) u.uPixelRatio.value = ratio;
+    layout();
+    still();
+    watchPixelRatio();
+  };
+  const watchPixelRatio = () => {
+    dprQuery?.removeEventListener("change", onPixelRatio);
+    dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    dprQuery.addEventListener("change", onPixelRatio);
+  };
+  watchPixelRatio();
   window.addEventListener("vx-neural", onSignal);
+  if (dashboard) window.addEventListener("scroll", onScroll, { passive: true });
 
   if (reducedMotion) {
     still();
@@ -672,9 +809,12 @@ export function startScene(opts: SceneOptions): () => void {
     raf = requestAnimationFrame(frame);
   }
 
-  return () => {
+  const stop = () => {
     cancelAnimationFrame(raf);
+    cancelAnimationFrame(stillQueued);
     ro.disconnect();
+    dprQuery?.removeEventListener("change", onPixelRatio);
+    window.removeEventListener("scroll", onScroll);
     window.removeEventListener("vx-neural", onSignal);
     window.removeEventListener("pointermove", onPointerMove);
     document.documentElement.removeEventListener("pointerleave", onPointerLeave);
@@ -683,5 +823,18 @@ export function startScene(opts: SceneOptions): () => void {
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
+  };
+
+  return {
+    stop,
+    setMood(next) {
+      if (next === mood) return;
+      mood = next;
+      if (reducedMotion) {
+        brainUniforms.uAssemble.value = MOODS[mood].assemble;
+        applyMood(0);
+        requestStill();
+      }
+    },
   };
 }

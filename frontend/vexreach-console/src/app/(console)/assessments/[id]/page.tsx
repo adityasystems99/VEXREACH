@@ -73,11 +73,11 @@ export default async function AssessmentPage({
     <div className="space-y-6">
       <BackLink />
       <header className="space-y-3">
-        <h1 className="font-mono text-lg text-signal-ice">{id}</h1>
+        <h1 className="font-mono text-lg text-ink">{id}</h1>
         {a ? (
           <>
-            <p className="break-all font-mono text-xs text-slate-400">{a.target?.target_path ?? "—"}</p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <p className="break-all font-mono text-xs text-mist-400">{a.target?.target_path ?? "—"}</p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-mist-400">
               <span>scan</span> <Pill value={a.scan_metadata?.scan_status} />
               <span className="ml-2">SBOM</span> <Pill value={a.sbom?.completeness_status} />
               <span className="ml-2">{a.packages?.length ?? 0} packages</span>
@@ -92,15 +92,15 @@ export default async function AssessmentPage({
         <Notes items={warnings} tone="warn" label="Warnings" />
       </header>
 
-      <nav className="flex flex-wrap gap-1 border-b border-navy-800">
+      <nav className="flex flex-wrap gap-1 border-b border-surface-800">
         {TABS.map(([key, label]) => (
           <Link
             key={key}
             href={key === "findings" ? base : `${base}?tab=${key}`}
             className={`-mb-px border-b-2 px-3 py-2 text-sm ${
               tab === key
-                ? "border-signal-blue text-signal-ice"
-                : "border-transparent text-slate-500 hover:text-slate-300"
+                ? "border-accent text-ink"
+                : "border-transparent text-mist-500 hover:text-mist-300"
             }`}
           >
             {label}
@@ -140,7 +140,7 @@ function Notes({ items, tone, label }: { items: string[]; tone: "bad" | "warn"; 
 
 function BackLink() {
   return (
-    <Link href="/" className="text-xs text-slate-500 hover:text-signal-blue">
+    <Link href="/" className="text-xs text-mist-500 hover:text-accent">
       ← All assessments
     </Link>
   );
@@ -173,13 +173,13 @@ async function Findings({ id, base, sp }: { id: string; base: string; sp: SP }) 
           <FilterSelect name="severity" value={severity} options={SEVERITIES} all="All severities" />
           <FilterSelect name="reachability_state" value={reachability} options={REACHABILITY_STATES} all="All reachability" />
           <FilterSelect name="openvex_status" value={openvex} options={OPENVEX_STATUSES} all="All OpenVEX" />
-          <button className="rounded-md border border-navy-700 px-3 py-1.5 hover:border-signal-blue hover:text-signal-blue">
+          <button className="rounded-md border border-surface-700 px-3 py-1.5 hover:border-accent hover:text-accent">
             Filter
           </button>
         </form>
       }
     >
-      <p className="mb-3 text-xs text-slate-500">
+      <p className="mb-3 text-xs text-mist-500">
         Each column is a separate assertion: a vulnerable dependency, a candidate symbol, a static path and a runtime
         observation are reported independently and never merged into one &quot;reachable&quot; flag.
       </p>
@@ -191,7 +191,7 @@ async function Findings({ id, base, sp }: { id: string; base: string; sp: SP }) 
         <>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="border-b border-navy-800">
+              <thead className="border-b border-surface-800">
                 <tr>
                   <th className={th}>Vulnerability</th>
                   <th className={th}>Package</th>
@@ -203,13 +203,13 @@ async function Findings({ id, base, sp }: { id: string; base: string; sp: SP }) 
                   <th className={th}>Fixed in</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-navy-800/70">
+              <tbody className="divide-y divide-surface-800/70">
                 {res.data.items.map((v) => (
-                  <tr key={`${v.vulnerability_id}:${v.package_id}`} className="hover:bg-navy-900/60">
+                  <tr key={`${v.vulnerability_id}:${v.package_id}`} className="hover:bg-surface-900/60">
                     <td className={td}>
-                      <div className="font-mono text-xs text-signal-ice">{v.vulnerability_id}</div>
+                      <div className="font-mono text-xs text-ink">{v.vulnerability_id}</div>
                       {v.aliases.length > 0 && (
-                        <div className="mt-0.5 max-w-[14rem] truncate font-mono text-[11px] text-slate-500" title={v.aliases.join(", ")}>
+                        <div className="mt-0.5 max-w-[14rem] truncate font-mono text-[11px] text-mist-500" title={v.aliases.join(", ")}>
                           {v.aliases.join(", ")}
                         </div>
                       )}
@@ -219,7 +219,7 @@ async function Findings({ id, base, sp }: { id: string; base: string; sp: SP }) 
                         {v.package_name}
                         {v.package_version ? `@${v.package_version}` : ""}
                       </div>
-                      <div className="text-[11px] text-slate-500">{v.ecosystem}</div>
+                      <div className="text-[11px] text-mist-500">{v.ecosystem}</div>
                     </td>
                     <td className={td}><Pill value={v.severity} /></td>
                     <td className={td}>
@@ -235,15 +235,15 @@ async function Findings({ id, base, sp }: { id: string; base: string; sp: SP }) 
                     <td className={td}><Pill value={v.reachability_state} /></td>
                     <td className={`${td} text-right`}>
                       <div className="tabular-nums">{v.contextual_risk_score?.toFixed(1) ?? "—"}</div>
-                      {v.risk_priority_tier && <div className="text-[11px] text-slate-500">{v.risk_priority_tier}</div>}
+                      {v.risk_priority_tier && <div className="text-[11px] text-mist-500">{v.risk_priority_tier}</div>}
                     </td>
                     <td className={td}>
                       <Pill value={v.openvex_status} />
                       {v.openvex_justification && (
-                        <div className="mt-1 text-[11px] text-slate-500">{v.openvex_justification.replace(/_/g, " ")}</div>
+                        <div className="mt-1 text-[11px] text-mist-500">{v.openvex_justification.replace(/_/g, " ")}</div>
                       )}
                     </td>
-                    <td className={`${td} font-mono text-[11px] text-slate-400`}>{v.fixed_versions.join(", ") || "—"}</td>
+                    <td className={`${td} font-mono text-[11px] text-mist-400`}>{v.fixed_versions.join(", ") || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -282,7 +282,7 @@ async function Dependencies({ id, base, sp }: { id: string; base: string; sp: SP
           <input type="hidden" name="tab" value="dependencies" />
           <input type="text" name="ecosystem" placeholder="ecosystem (pypi, golang…)" defaultValue={ecosystem ?? ""} />
           <FilterSelect name="scope" value={scope} options={SCOPES} all="All scopes" />
-          <button className="rounded-md border border-navy-700 px-3 py-1.5 hover:border-signal-blue hover:text-signal-blue">
+          <button className="rounded-md border border-surface-700 px-3 py-1.5 hover:border-accent hover:text-accent">
             Filter
           </button>
         </form>
@@ -296,7 +296,7 @@ async function Dependencies({ id, base, sp }: { id: string; base: string; sp: SP
         <>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="border-b border-navy-800">
+              <thead className="border-b border-surface-800">
                 <tr>
                   <th className={th}>Name</th>
                   <th className={th}>Version</th>
@@ -305,14 +305,14 @@ async function Dependencies({ id, base, sp }: { id: string; base: string; sp: SP
                   <th className={th}>PURL</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-navy-800/70">
+              <tbody className="divide-y divide-surface-800/70">
                 {res.data.items.map((p) => (
-                  <tr key={p.package_id} className="hover:bg-navy-900/60">
+                  <tr key={p.package_id} className="hover:bg-surface-900/60">
                     <td className={`${td} font-mono text-xs`}>{p.name}</td>
-                    <td className={`${td} font-mono text-xs text-slate-400`}>{p.version ?? "—"}</td>
+                    <td className={`${td} font-mono text-xs text-mist-400`}>{p.version ?? "—"}</td>
                     <td className={`${td} text-xs`}>{p.ecosystem}</td>
                     <td className={td}><Pill value={p.dependency_scope} /></td>
-                    <td className={`${td} max-w-md truncate font-mono text-[11px] text-slate-500`} title={p.purl ?? ""}>
+                    <td className={`${td} max-w-md truncate font-mono text-[11px] text-mist-500`} title={p.purl ?? ""}>
                       {p.purl ?? "—"}
                     </td>
                   </tr>
@@ -341,7 +341,7 @@ async function OpenVex({ id, base }: { id: string; base: string }) {
         res.ok ? (
           <a
             href={`${base}/openvex.json`}
-            className="rounded-md border border-navy-700 px-3 py-1.5 text-xs hover:border-signal-blue hover:text-signal-blue"
+            className="rounded-md border border-surface-700 px-3 py-1.5 text-xs hover:border-accent hover:text-accent"
           >
             Download JSON
           </a>
@@ -360,20 +360,20 @@ async function Evidence({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <Card title="Evidence artifacts">
-        <p className="mb-3 break-all font-mono text-xs text-slate-400">{res.data.assessment_dir}</p>
+        <p className="mb-3 break-all font-mono text-xs text-mist-400">{res.data.assessment_dir}</p>
         {hashes.length ? (
           <table className="w-full text-sm">
-            <thead className="border-b border-navy-800">
+            <thead className="border-b border-surface-800">
               <tr>
                 <th className={th}>Artifact</th>
                 <th className={th}>SHA-256</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-navy-800/70">
+            <tbody className="divide-y divide-surface-800/70">
               {hashes.map(([name, hash]) => (
                 <tr key={name}>
                   <td className={`${td} font-mono text-xs`}>{name}</td>
-                  <td className={`${td} break-all font-mono text-[11px] text-slate-400`}>{hash}</td>
+                  <td className={`${td} break-all font-mono text-[11px] text-mist-400`}>{hash}</td>
                 </tr>
               ))}
             </tbody>

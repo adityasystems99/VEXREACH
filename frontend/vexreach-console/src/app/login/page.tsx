@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { first } from "@/lib/format";
 import { MIN_KEY_LENGTH, authMode, safeNext } from "@/lib/session";
 import LoginForm from "./LoginForm";
-import NeuralScene from "./NeuralScene";
+import NeuralScene from "@/components/neural/NeuralScene";
 import TiltCard from "./TiltCard";
 
 export const metadata: Metadata = { title: "Sign in · VEXReach Console" };

@@ -7,7 +7,7 @@
 }
 
 body {
-  @apply bg-graphite font-sans text-slate-200 antialiased;
+  @apply bg-void font-sans text-mist-200 antialiased;
 }
 
 a {
@@ -16,7 +16,18 @@ a {
 
 input[type="text"]:not(.vx-input),
 select {
-  @apply rounded-md border border-navy-700 bg-navy-900 px-2.5 py-1.5 text-sm text-slate-200 outline-none focus:border-signal-blue;
+  @apply rounded-lg border border-surface-700 bg-surface-950 px-2.5 py-1.5 text-sm text-mist-200 outline-none placeholder:text-mist-500 focus:border-accent;
+}
+
+/* Keyboard focus and anchor jumps stop below the sticky console header. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* ---------------------------------------------------------------- sign-in page */
@@ -282,6 +293,527 @@ select {
     animation: none !important;
   }
   .vx-scene canvas {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- console theme */
+
+.vx-console :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid #c4a5ff;
+  outline-offset: 2px;
+}
+
+.vx-backdrop-fixed {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* The dashboard's WebGL canvas: fixed to the viewport, behind the page content (it is
+   rendered inside <main>, whose stacking context puts z -1 above the backdrop). */
+.vx-scene-fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  /* Large viewport: mobile toolbars sliding in and out do not resize the canvas. */
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.vx-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(12, 10, 16, 0.72);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.vx-nav {
+  position: relative;
+  white-space: nowrap;
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.75rem;
+  color: #a89fb5;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.vx-nav:hover {
+  color: #f4effa;
+  background: rgba(255, 255, 255, 0.04);
+}
+@media (max-width: 639px) {
+  .vx-nav {
+    padding: 0.4rem 0.55rem;
+  }
+}
+.vx-nav[aria-current] {
+  color: #f4effa;
+  background: rgba(167, 123, 243, 0.12);
+}
+.vx-nav[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.55rem;
+  height: 2px;
+  width: 1.25rem;
+  margin-left: -0.625rem;
+  border-radius: 2px;
+  background: #c4a5ff;
+  box-shadow: 0 0 10px rgba(196, 165, 255, 0.9);
+}
+
+.vx-brand-pulse {
+  transform-origin: 13px 8px;
+  animation: vx-brand 3.2s ease-in-out infinite;
+}
+@keyframes vx-brand {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* Panels. Mostly opaque on purpose: no backdrop blur over the animated canvas (cheap to
+   composite), and data always reads on a steady surface. */
+.vx-panel,
+.vx-tile {
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(160deg, rgba(29, 24, 37, 0.92), rgba(17, 14, 23, 0.9));
+  box-shadow:
+    0 30px 80px -40px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.vx-tile {
+  padding: 1.15rem 1.25rem 1.25rem;
+}
+.vx-tile-hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(147, 51, 234, 0.22), transparent 60%),
+    linear-gradient(160deg, rgba(31, 25, 41, 0.94), rgba(17, 14, 23, 0.9));
+}
+
+/* Pointer light (set by <Spotlight/>): a soft glow inside, a brighter rim near the cursor. */
+.vx-spot::before,
+.vx-spot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-o, 0);
+  transition: opacity 0.4s ease;
+}
+.vx-spot::before {
+  z-index: -1;
+  background: radial-gradient(420px circle at var(--spot-x, 50%) var(--spot-y, -20%), rgba(196, 165, 255, 0.08), transparent 60%);
+}
+.vx-spot::after {
+  padding: 1px;
+  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, -20%), rgba(196, 165, 255, 0.55), transparent 60%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* A link that makes its whole tile clickable. */
+.vx-stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 1.25rem;
+}
+
+.vx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(23, 19, 29, 0.78);
+  padding: 0.4rem 0.8rem;
+  font-size: 12px;
+}
+
+.vx-btn-primary,
+.vx-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.85rem;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.vx-btn-primary {
+  color: #fff;
+  background: linear-gradient(110deg, #6d28d9, #7c3aed);
+  box-shadow: 0 12px 40px -14px rgba(124, 58, 237, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.vx-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 50px -14px rgba(167, 123, 243, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.vx-btn-ghost {
+  color: #e6e0ee;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+.vx-btn-ghost:hover {
+  color: #f4effa;
+  border-color: rgba(196, 165, 255, 0.5);
+}
+
+/* Rolling figures. */
+.vx-roll {
+  display: inline-block;
+}
+.vx-roll-track {
+  display: inline-flex;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  vertical-align: bottom;
+}
+.vx-roll-ch {
+  display: inline-block;
+  animation: vx-roll 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vx-roll {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* Sparkline (client component): the whole plot is the hit area; the readout row below
+   is reserved, so a readout never covers other content. */
+.vx-spark {
+  position: relative;
+  height: 2.5rem;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.vx-spark-cross {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: rgba(196, 165, 255, 0.55);
+  pointer-events: none;
+}
+.vx-spark-dot {
+  position: absolute;
+  height: 9px;
+  width: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 9999px;
+  background: #c4a5ff;
+  box-shadow: 0 0 0 2px #17131d, 0 0 12px rgba(196, 165, 255, 0.8);
+  pointer-events: none;
+}
+.vx-spark-dot.is-active {
+  background: #f4effa;
+  box-shadow: 0 0 0 2px #17131d;
+}
+.vx-spark-readout {
+  min-height: 1.1rem;
+  margin-top: 0.4rem;
+  font-size: 11px;
+  line-height: 1.1rem;
+  color: #a89fb5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vx-spark-readout strong {
+  color: #f4effa;
+  font-weight: 600;
+}
+
+/* Meters: the fill and the track are two steps of the accent. */
+.vx-meter {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(167, 123, 243, 0.16);
+}
+.vx-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #a77bf3, #c4a5ff);
+  box-shadow: 0 0 12px rgba(196, 165, 255, 0.45);
+  transform-origin: left;
+  animation: vx-grow 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes vx-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Segmented bar (scan outcomes). Widths are exactly proportional: flex-basis 0 with the
+   count as flex-grow and no padding on the block (padding would give every block a fixed
+   base). Labels inside fills meet WCAG 4.5:1: near-black on green, amber and red, white on
+   grey. A block too narrow for its label prints none; the legend always has the value. */
+.vx-seg-bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.vx-seg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 4px;
+  container-type: inline-size;
+  transform-origin: left;
+  animation: vx-grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transition: filter 0.15s ease;
+}
+.vx-seg:hover {
+  filter: brightness(1.12);
+}
+.vx-seg-label {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+@container (max-width: 52px) {
+  .vx-seg-label {
+    visibility: hidden;
+  }
+}
+.vx-seg-good {
+  background: #10b981;
+  color: #0b0b0b;
+}
+.vx-seg-warn {
+  background: #f59e0b;
+  color: #0b0b0b;
+}
+.vx-seg-bad {
+  background: #ef4444;
+  color: #0b0b0b;
+}
+.vx-seg-muted {
+  background: #4a4256;
+  color: #fff;
+}
+.vx-swatch {
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+  min-width: 0;
+  border-radius: 2px;
+  animation: none;
+}
+.vx-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.5rem;
+  padding: 0.2rem 0.45rem;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+/* Hovering a block lights up its legend entry, and the other way round. */
+.vx-outcome:has(.vx-seg[data-k="completed"]:hover) .vx-legend-item[data-k="completed"],
+.vx-outcome:has(.vx-seg[data-k="partial"]:hover) .vx-legend-item[data-k="partial"],
+.vx-outcome:has(.vx-seg[data-k="failed"]:hover) .vx-legend-item[data-k="failed"],
+.vx-outcome:has(.vx-seg[data-k="other"]:hover) .vx-legend-item[data-k="other"] {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.vx-outcome:has(.vx-legend-item[data-k="completed"]:hover) .vx-seg[data-k="completed"],
+.vx-outcome:has(.vx-legend-item[data-k="partial"]:hover) .vx-seg[data-k="partial"],
+.vx-outcome:has(.vx-legend-item[data-k="failed"]:hover) .vx-seg[data-k="failed"],
+.vx-outcome:has(.vx-legend-item[data-k="other"]:hover) .vx-seg[data-k="other"] {
+  filter: brightness(1.12);
+}
+
+.vx-tableview summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 11px;
+  color: #a89fb5;
+}
+.vx-tableview summary:hover {
+  color: #f4effa;
+}
+
+/* Pipeline coverage: numbered steps joined by a line; the bar drops under the name when narrow. */
+.vx-step-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 3rem;
+  grid-template-areas:
+    "step name figure"
+    ". bar bar";
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.4rem;
+}
+@media (min-width: 480px) {
+  .vx-step-row {
+    grid-template-columns: 1.6rem minmax(0, 8.5rem) minmax(0, 1fr) 3rem;
+    grid-template-areas: "step name bar figure";
+  }
+}
+.vx-step {
+  grid-area: step;
+  position: relative;
+  display: grid;
+  height: 1.6rem;
+  width: 1.6rem;
+  place-items: center;
+  border-radius: 9999px;
+  border: 1px solid #4a4256;
+  background: #110e16;
+  font-size: 10px;
+  font-weight: 600;
+  color: #8f85a0;
+}
+.vx-step.is-on {
+  border-color: rgba(196, 165, 255, 0.55);
+  color: #f4effa;
+  box-shadow: 0 0 14px rgba(196, 165, 255, 0.25);
+}
+.vx-step-row:not(:last-child) .vx-step::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  height: 1.05rem;
+  width: 1px;
+  background: linear-gradient(#4a4256, transparent);
+}
+.vx-step-name {
+  grid-area: name;
+}
+.vx-step-bar {
+  grid-area: bar;
+}
+.vx-step-figure {
+  grid-area: figure;
+}
+
+/* Stage pipeline in the table: filled = done, hollow = not run. */
+.vx-stages {
+  display: inline-flex;
+  align-items: center;
+}
+.vx-stage {
+  position: relative;
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1.5px solid #6e6579;
+}
+.vx-stage + .vx-stage {
+  margin-left: 9px;
+}
+.vx-stage + .vx-stage::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 1.5px);
+  height: 1px;
+  width: 9px;
+  margin-top: -0.5px;
+  background: #4a4256;
+}
+.vx-stage.is-on {
+  border-color: #c4a5ff;
+  background: #c4a5ff;
+  box-shadow: 0 0 8px rgba(196, 165, 255, 0.6);
+}
+.vx-stage.is-on + .vx-stage.is-on::before {
+  background: rgba(196, 165, 255, 0.7);
+}
+
+/* Table filter chips and rows. */
+.vx-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(8, 6, 12, 0.5);
+  padding: 0.2rem;
+}
+.vx-filter a {
+  border-radius: 0.6rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 12px;
+  color: #a89fb5;
+}
+.vx-filter a:hover {
+  color: #e6e0ee;
+  background: rgba(255, 255, 255, 0.04);
+}
+/* Selected: a solid accent ring (about 9:1 against the group) plus a tint. */
+.vx-filter a[aria-current] {
+  color: #f4effa;
+  background: rgba(167, 123, 243, 0.2);
+  box-shadow: inset 0 0 0 1px #c4a5ff;
+}
+.vx-attn {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 -0.6rem;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  transition: background 0.2s ease;
+}
+.vx-attn:hover {
+  background: rgba(167, 123, 243, 0.08);
+}
+.vx-row {
+  transition: background 0.2s ease;
+}
+.vx-row:hover {
+  background: linear-gradient(90deg, rgba(167, 123, 243, 0.08), rgba(167, 123, 243, 0.02) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-roll-ch,
+  .vx-seg,
+  .vx-meter-fill,
+  .vx-brand-pulse {
+    animation: none !important;
+  }
+  .vx-spot::before,
+  .vx-spot::after,
+  .vx-attn,
+  .vx-row,
+  .vx-seg,
+  .vx-legend-item {
     transition: none;
   }
 }

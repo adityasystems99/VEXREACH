@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signIn, type LoginState } from "./actions";
-import { signalNeural } from "./NeuralScene";
+import { signalNeural } from "@/components/neural/NeuralScene";
 
 export default function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, {});

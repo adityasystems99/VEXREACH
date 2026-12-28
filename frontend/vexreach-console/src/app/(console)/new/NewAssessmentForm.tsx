@@ -19,7 +19,7 @@ export function NewAssessmentForm() {
   return (
     <form action={action} className="space-y-5">
       <label className="block space-y-1.5">
-        <span className="text-sm text-slate-300">Target path</span>
+        <span className="text-sm text-mist-300">Target path</span>
         <input
           type="text"
           name="target_path"
@@ -29,7 +29,7 @@ export function NewAssessmentForm() {
           defaultValue={state.values?.target_path ?? ""}
           className="w-full font-mono"
         />
-        <span className="block text-xs text-slate-500">
+        <span className="block text-xs text-mist-500">
           A directory on the <em>backend</em> host. It must exist and must not be a symlink.
         </span>
       </label>
@@ -38,12 +38,12 @@ export function NewAssessmentForm() {
         {OPTIONS.map((o) => (
           <label
             key={o.name}
-            className="flex cursor-pointer items-start gap-2.5 rounded-md border border-navy-800 bg-navy-900/50 p-3 hover:border-navy-700"
+            className="flex cursor-pointer items-start gap-2.5 rounded-md border border-surface-800 bg-surface-900/50 p-3 hover:border-surface-700"
           >
-            <input type="checkbox" name={o.name} defaultChecked={state.values ? Boolean(state.values.flags[o.name]) : o.defaultChecked} className="mt-0.5 accent-sky-400" />
+            <input type="checkbox" name={o.name} defaultChecked={state.values ? Boolean(state.values.flags[o.name]) : o.defaultChecked} className="mt-0.5 accent-violet-400" />
             <span>
-              <span className="block text-sm text-slate-200">{o.label}</span>
-              <span className="block text-xs text-slate-500">{o.hint}</span>
+              <span className="block text-sm text-mist-200">{o.label}</span>
+              <span className="block text-xs text-mist-500">{o.hint}</span>
             </span>
           </label>
         ))}
@@ -58,7 +58,7 @@ export function NewAssessmentForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-signal-blue px-4 py-2 text-sm font-medium text-graphite hover:bg-sky-300 disabled:opacity-50"
+        className="vx-btn-primary disabled:pointer-events-none disabled:opacity-50"
       >
         {pending ? "Starting…" : "Start assessment"}
       </button>
