@@ -639,19 +639,32 @@ html {
   padding: 0.2rem 0.45rem;
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-/* Hovering a block lights up its legend entry, and the other way round. */
-.vx-outcome:has(.vx-seg[data-k="completed"]:hover) .vx-legend-item[data-k="completed"],
-.vx-outcome:has(.vx-seg[data-k="partial"]:hover) .vx-legend-item[data-k="partial"],
-.vx-outcome:has(.vx-seg[data-k="failed"]:hover) .vx-legend-item[data-k="failed"],
-.vx-outcome:has(.vx-seg[data-k="other"]:hover) .vx-legend-item[data-k="other"] {
+/* Hovering a block lights up its legend entry, and the other way round (data-i: the part's index). */
+.vx-outcome:has(.vx-seg[data-i="0"]:hover) .vx-legend-item[data-i="0"],
+.vx-outcome:has(.vx-seg[data-i="1"]:hover) .vx-legend-item[data-i="1"],
+.vx-outcome:has(.vx-seg[data-i="2"]:hover) .vx-legend-item[data-i="2"],
+.vx-outcome:has(.vx-seg[data-i="3"]:hover) .vx-legend-item[data-i="3"],
+.vx-outcome:has(.vx-seg[data-i="4"]:hover) .vx-legend-item[data-i="4"],
+.vx-outcome:has(.vx-seg[data-i="5"]:hover) .vx-legend-item[data-i="5"],
+.vx-outcome:has(.vx-seg[data-i="6"]:hover) .vx-legend-item[data-i="6"],
+.vx-outcome:has(.vx-seg[data-i="7"]:hover) .vx-legend-item[data-i="7"] {
   background: rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
-.vx-outcome:has(.vx-legend-item[data-k="completed"]:hover) .vx-seg[data-k="completed"],
-.vx-outcome:has(.vx-legend-item[data-k="partial"]:hover) .vx-seg[data-k="partial"],
-.vx-outcome:has(.vx-legend-item[data-k="failed"]:hover) .vx-seg[data-k="failed"],
-.vx-outcome:has(.vx-legend-item[data-k="other"]:hover) .vx-seg[data-k="other"] {
+.vx-outcome:has(.vx-legend-item[data-i="0"]:hover) .vx-seg[data-i="0"],
+.vx-outcome:has(.vx-legend-item[data-i="1"]:hover) .vx-seg[data-i="1"],
+.vx-outcome:has(.vx-legend-item[data-i="2"]:hover) .vx-seg[data-i="2"],
+.vx-outcome:has(.vx-legend-item[data-i="3"]:hover) .vx-seg[data-i="3"],
+.vx-outcome:has(.vx-legend-item[data-i="4"]:hover) .vx-seg[data-i="4"],
+.vx-outcome:has(.vx-legend-item[data-i="5"]:hover) .vx-seg[data-i="5"],
+.vx-outcome:has(.vx-legend-item[data-i="6"]:hover) .vx-seg[data-i="6"],
+.vx-outcome:has(.vx-legend-item[data-i="7"]:hover) .vx-seg[data-i="7"] {
   filter: brightness(1.12);
+}
+/* Hatching for a part whose colour a neighbour shares (fixed next to not affected). The
+   stripes are light enough that the dark label inside keeps 4.5:1. */
+.vx-seg-tex {
+  background-image: repeating-linear-gradient(135deg, rgba(12, 10, 16, 0.22) 0 2px, transparent 2px 6px);
 }
 
 .vx-tableview summary {
@@ -756,6 +769,76 @@ html {
   background: rgba(196, 165, 255, 0.7);
 }
 
+/* Count rows (assessment page): label, meter, figure; the bar drops under the label when narrow. */
+.vx-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name figure"
+    "bar bar";
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.4rem;
+}
+@media (min-width: 480px) {
+  .vx-count-row {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 4.75rem;
+    grid-template-areas: "name bar figure";
+  }
+}
+.vx-count-name {
+  grid-area: name;
+}
+.vx-count-bar {
+  grid-area: bar;
+}
+.vx-count-figure {
+  grid-area: figure;
+  white-space: nowrap;
+}
+
+/* Section tabs (assessment page): plain links; the open one carries aria-current="page". */
+.vx-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(17, 14, 23, 0.85);
+  padding: 0.3rem;
+}
+.vx-tabs a {
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #a89fb5;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.vx-tabs a:hover {
+  color: #f4effa;
+  background: rgba(255, 255, 255, 0.04);
+}
+.vx-tabs a[aria-current] {
+  color: #f4effa;
+  background: rgba(167, 123, 243, 0.2);
+  box-shadow: inset 0 0 0 1px #c4a5ff;
+}
+@media (max-width: 479px) {
+  .vx-tabs a {
+    padding: 0.4rem 0.6rem;
+    font-size: 12px;
+  }
+}
+
+/* A smaller button, for toolbars inside panels. */
+.vx-btn-sm {
+  gap: 0.35rem;
+  border-radius: 0.65rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 12px;
+}
+
 /* Table filter chips and rows. */
 .vx-filter {
   display: inline-flex;
@@ -812,6 +895,7 @@ html {
   .vx-spot::after,
   .vx-attn,
   .vx-row,
+  .vx-tabs a,
   .vx-seg,
   .vx-legend-item {
     transition: none;
