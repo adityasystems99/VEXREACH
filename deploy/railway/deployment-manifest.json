@@ -23,12 +23,12 @@
         "root_directory": "/",
         "builder": "Dockerfile",
         "dockerfile": "Dockerfile.api",
-        "notes": "The repository-root .dockerignore is an allowlist, so only pyproject.toml, README.md, packages/ and apps/ reach the build. Trivy v0.70.0 is installed into the image."
+        "notes": "The root .dockerignore allowlist includes the hash-locked runtime dependencies and entrypoint. The image includes Trivy v0.70.0 and the Go analyzer."
       },
       "runtime": {
         "listen_port": 8000,
         "port_variable": "PORT (Railway sets it; the image falls back to 8000)",
-        "runs_as": "root (needed to write the Railway volume)",
+        "runs_as": "API runs as uid 10001; the entrypoint initializes /data ownership as root first",
         "public_access": true,
         "health_endpoints": {
           "/healthz": "liveness, no auth",
@@ -58,12 +58,13 @@
         "GET /healthz returns 200 with status ok",
         "GET /readyz returns 200 with storage_writable, output_dir_accessible and auth_configured all true",
         "GET /api/v1/docs loads the Swagger page",
-        "GET /api/v1/integrations without a token returns 401, with a valid token returns 200"
+        "GET /api/v1/integrations without a token returns 401, with a valid token returns 200",
+        "The API process runs as uid 10001 and can write the mounted /data volume"
       ],
       "status": "IMPLEMENTED AND VERIFIED locally in Docker; Railway deployment pending",
       "limitations": [
-        "Runs as root.",
-        "Installs Python dependencies from pyproject.toml ranges, not the hash-pinned requirements/runtime.lock (deploy/docker/Dockerfile uses the lockfile)."
+        "The entrypoint temporarily runs as root to initialize ownership on the Railway volume, then drops to uid 10001 before starting the API.",
+        "Assessment requests accept a server-side filesystem target_path; they do not upload source trees or fetch arbitrary GitHub repositories."
       ]
     },
     {

@@ -60,13 +60,25 @@ def test_api_variables_are_real_settings_fields(manifest):
 def test_api_dockerfile_sets_the_documented_defaults(manifest):
     api = next(c for c in _components(manifest) if c["id"] == "vexreach-api")
     text = (REPO / api["build"]["dockerfile"]).read_text(encoding="utf-8")
+    entrypoint = (REPO / "docker-entrypoint.py").read_text(encoding="utf-8")
     for var in api["environment"]:
         if var["name"] in {
             "VEXREACH_ENVIRONMENT",
             "VEXREACH_STORAGE_PATH",
             "VEXREACH_DEFAULT_OUTPUT_DIR",
         }:
-            assert f"ENV {var['name']}={var['value']}" in text
+            assert f"{var['name']}={var['value']}" in text
+    assert 'os.environ.setdefault("VEXREACH_API_AUTH_ENABLED", "true")' in entrypoint
+
+
+def test_api_image_uses_locked_dependencies_and_least_privilege(manifest):
+    api = next(c for c in _components(manifest) if c["id"] == "vexreach-api")
+    text = (REPO / api["build"]["dockerfile"]).read_text(encoding="utf-8")
+    assert "pip install --no-cache-dir --require-hashes" in text
+    assert "-r requirements/runtime.lock" in text
+    assert "VEXREACH_GO_ANALYZER_BINARY_PATH=/usr/local/bin/vexreach-go-analyze" in text
+    assert 'ENTRYPOINT ["python", "/usr/local/bin/docker-entrypoint.py"]' in text
+    assert api["runtime"]["runs_as"].startswith("API runs as uid 10001")
 
 
 def test_secrets_are_placeholders_and_never_public(manifest):

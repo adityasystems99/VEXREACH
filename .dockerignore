@@ -4,6 +4,7 @@
 !pyproject.toml
 !requirements/runtime.lock
 !README.md
+!docker-entrypoint.py
 !packages/
 !apps/
 !operators/vexreach-operator/
