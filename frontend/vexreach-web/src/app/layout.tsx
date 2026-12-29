@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import "@fontsource/inter/700.css";
 import "./globals.css";
+import "./portal.css";
 
 export const metadata: Metadata = {
-  title: "VEXReach — Understand the Path. Prove the Risk.",
+  title: "Dayzero — Day 0 ready.",
   description:
-    "AI-assisted, Kubernetes-native vulnerability intelligence investigating dependency vulnerabilities, application reachability, attack paths, runtime evidence, and OpenVEX remediation impact.",
+    "Learn the craft, ship work with a real team, and start your first day with proof.",
 };
 
 export default function RootLayout({
@@ -13,10 +15,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-graphite text-signal-ice antialiased selection:bg-signal-blue/25 selection:text-signal-ice">
-        {children}
-      </body>
+    <html lang="en">
+      <body className="antialiased">{children}</body>
     </html>
   );
 }
