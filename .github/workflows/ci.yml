@@ -124,3 +124,67 @@ jobs:
           done
           docker inspect -f '{{.State.Health.Status}}' web
           test "$(docker inspect -f '{{.State.Health.Status}}' web)" = healthy
+
+  railway-api-image:
+    name: Railway API image smoke test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build Railway API image
+        run: docker build -f Dockerfile.api -t vexreach-api:ci .
+      - name: Verify scanner and Go analyzer are included
+        run: |
+          docker run --rm --entrypoint sh vexreach-api:ci -c \
+            'command -v trivy && trivy --version && test -x /usr/local/bin/vexreach-go-analyze'
+      - name: Verify volume ownership, health, auth, and persistence
+        shell: bash
+        run: |
+          set -euo pipefail
+          volume="vexreach-api-ci"
+          docker volume create "$volume"
+          cleanup() {
+            docker rm -f vexreach-api-ci >/dev/null 2>&1 || true
+            docker volume rm "$volume" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --rm --entrypoint python -v "$volume:/data" vexreach-api:ci \
+            -c "from pathlib import Path; p=Path('/data/assessments'); p.mkdir(parents=True); (p/'prior-deploy.txt').write_text('persisted')"
+          start_api() {
+            docker run -d --name vexreach-api-ci \
+              -p 127.0.0.1:8000:8000 \
+              -e PORT=8000 \
+              -e VEXREACH_API_KEYS=ci-viewer:viewer \
+              -v "$volume:/data" vexreach-api:ci
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:8000/readyz > readyz.json; then
+                return 0
+              fi
+              sleep 2
+            done
+            docker logs vexreach-api-ci
+            return 1
+          }
+          start_api
+          for attempt in $(seq 1 40); do
+            health="$(docker inspect --format '{{.State.Health.Status}}' vexreach-api-ci)"
+            [ "$health" = healthy ] && break
+            [ "$health" = unhealthy ] && break
+            sleep 2
+          done
+          test "$(docker inspect --format '{{.State.Health.Status}}' vexreach-api-ci)" = healthy
+          python -c "import json; d=json.load(open('readyz.json')); assert d['status']=='ready' and all(d['checks'].values()), d"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/api/v1/integrations)" = "401"
+          curl --fail --silent -H "Authorization: Bearer ci-viewer" \
+            http://127.0.0.1:8000/api/v1/integrations >/dev/null
+          test "$(docker exec vexreach-api-ci python -c "print(open('/proc/1/status').read().split('Uid:')[1].split()[0])")" = "10001"
+          test "$(docker exec vexreach-api-ci stat -c '%u' /data/assessments/prior-deploy.txt)" = "10001"
+
+          docker stop vexreach-api-ci
+          docker rm vexreach-api-ci
+          start_api
+          test "$(docker exec vexreach-api-ci cat /data/assessments/prior-deploy.txt)" = "persisted"
