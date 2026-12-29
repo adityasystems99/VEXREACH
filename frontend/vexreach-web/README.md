@@ -1,66 +1,65 @@
-# VEXReach Web Experience (`vexreach-web`)
+# Dayzero · Proof of Work portal
 
-Isolated Next.js + TypeScript + Tailwind CSS + Framer Motion + GSAP ScrollTrigger cybersecurity product frontend for **VEXReach**, featuring live integration with VEXReach's FastAPI v1 backend and standalone simulated fallback mode.
+The public VEXReach web project now hosts a standalone student-to-team experience, with a
+reviewable Proof of Work profile demo. It remains in `frontend/vexreach-web` so the existing
+Vercel project and root-directory setting can be reused. The API client and sample data are in
+`src/lib/api.ts` and `src/lib/mock-data.ts`; UI components do not own backend profile data.
 
-## Setup & Execution
+## Run locally
 
-### 1. Standalone Mode (No Backend Required)
-```bash
+```powershell
 cd frontend/vexreach-web
-npm install
+npm ci
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-### 2. Full Localhost Integration (Frontend + FastAPI Backend)
-The browser never calls the API directly. It calls this app's own read-only proxy,
-`/api/vexreach/*` ([route](./src/app/api/vexreach/[...path]/route.ts)), which forwards an
-allowlist of GET endpoints (`/healthz`, `/api/v1/integrations`, `/api/v1/assessments`,
-`/api/v1/assessments/{id}/vulnerabilities`) to FastAPI. So no CORS setup is needed, and an API
-token stays on the server.
+Open `http://localhost:3000`. Mock mode is on with `NEXT_PUBLIC_USE_MOCKS=true` and does not need
+a backend. Demo registration returns a preview response and does not persist contact details.
 
-Start the VEXReach REST backend (from repository root):
-```bash
-.\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
-```
-In `frontend/vexreach-web/.env.local` (see `.env.example`):
-```env
-VEXREACH_API_BASE_URL=http://127.0.0.1:8000
-# Only if the backend runs with VEXREACH_API_AUTH_ENABLED=true; use a viewer-role token.
-VEXREACH_API_TOKEN=
-```
-Then run `npm run dev` inside `frontend/vexreach-web/` and open `http://localhost:3000`. The `#integration`
-section shows live `/healthz`, `/api/v1/integrations` and `/api/v1/assessments` data, or falls back to
-the labelled simulated mode when no backend is configured or reachable.
+## Live API
 
-## Verification Commands
-```bash
+Set `NEXT_PUBLIC_USE_MOCKS=false` and `NEXT_PUBLIC_API_URL` to the portal API origin. The client
+expects:
+
+| Method | Path | Response |
+|---|---|---|
+| `GET` | `/api/profile/:handle` | `PortalProfile` JSON (see `src/lib/types.ts`) |
+| `GET` | `/api/work?category=:filter` | `WorkProject[]` JSON |
+| `GET` | `/api/testimonials` | `Testimonial[]` JSON |
+| `POST` | `/api/register` | body `{ "name": "...", "email": "...", "intent": "student" \| "hiring" }`; response `{ "id": "...", "message": "..." }` |
+
+`NEXT_PUBLIC_API_URL` is public browser configuration; never put API keys, database passwords,
+or other secrets in `NEXT_PUBLIC_*`. Requests run in the browser in live mode, so configure API
+CORS to allow the exact frontend origin, `GET`/`POST`/`OPTIONS`, and the `Content-Type` header.
+Validate and rate-limit registration on the backend; browser validation is only a UX aid.
+
+Profile and project requests show loading skeletons. API errors are visible with a retry action,
+and `src/app/error.tsx` provides the route error boundary. `src/app/p/[handle]` is a shareable
+profile route that uses the same API client and mock/live behavior.
+
+## Environment presets
+
+`.env.example` contains local, staging, and production examples. Local values go in `.env.local`.
+Configure staging and production values in the Vercel project settings. `NEXT_PUBLIC_*` values are
+compiled into the browser bundle, so changing them requires a redeploy.
+
+## Deploy to the existing Vercel project
+
+1. Keep the existing repository connection and set **Root Directory** to `frontend/vexreach-web`.
+2. Keep the detected Next.js build defaults (`npm run build`).
+3. For an immediate demo, set `NEXT_PUBLIC_USE_MOCKS=true`.
+4. For a live backend, set `NEXT_PUBLIC_USE_MOCKS=false`, configure `NEXT_PUBLIC_API_URL` with
+   the API HTTPS origin, add the Vercel origin to API CORS, and redeploy.
+5. Verify `/`, `/p/you`, the registration dialog, and the profile filters.
+
+The Three.js particle canvas caps device pixel ratio at 2, pauses via `IntersectionObserver`
+outside the journey section, and disposes geometries, materials, and listeners. It uses a static
+CSS fallback when WebGL is unavailable or reduced motion is preferred.
+
+## Checks
+
+```powershell
 npm run typecheck
 npm run build
 ```
-
-## Container image
-
-`Dockerfile` builds a multi-stage, standalone Next.js image. The runtime image holds only the
-traced production dependencies (no devDependencies or TypeScript), runs as uid 10001 with
-root-owned read-only application files, and has a `HEALTHCHECK` on the statically prerendered
-landing page. That check covers this web server only; backend status is reported by
-`/api/vexreach/healthz`.
-
-```bash
-docker build -t vexreach-web:local frontend/vexreach-web
-docker run --rm --read-only --tmpfs /tmp --tmpfs /app/.next/cache:uid=10001 --cap-drop ALL \
-  -p 127.0.0.1:3000:3000 \
-  -e VEXREACH_API_BASE_URL=http://<api-host>:8000 \
-  -e VEXREACH_API_TOKEN=<viewer-role key> \
-  vexreach-web:local
-```
-
-| Variable | When | Exposure |
-|----------|------|----------|
-| `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` | runtime (`-e`) | server only; the token never enters the browser bundle |
-| `NEXT_PUBLIC_VEXREACH_GITHUB_URL`, `..._CONTRIBUTE_URL`, `..._DOCS_URL` | build (`--build-arg`) | inlined into the browser bundle; never put secrets here |
-
-With the API in compose: `docker compose -f deploy/docker/docker-compose.yml --profile web up --build`.
-Without `VEXREACH_API_BASE_URL` the proxy answers `503 BACKEND_NOT_CONFIGURED` and the UI runs in
-simulated mode. The proxy's `x-vexreach-backend` response header shows browsers the configured
-backend origin (no credentials).
