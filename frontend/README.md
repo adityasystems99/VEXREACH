@@ -6,7 +6,7 @@ Every web frontend in this repository lives here. Each app is self-contained: it
 | App | What it is | Stack | Dev port | Talks to |
 |-----|------------|-------|----------|----------|
 | [`vexreach-console/`](vexreach-console/README.md) | Operator console: overview dashboard, assessments, findings, dependencies, OpenVEX and evidence; can optionally start assessments | Next.js | 3002 | VEXReach API (server-side only) |
-| [`vexreach-web/`](vexreach-web/README.md) | Dayzero student-to-team portal with a Proof of Work profile demo | Next.js | 3000 | Configurable portal API or local mock data |
+| [`vexreach-web/`](vexreach-web/README.md) | VEXReach product site with a live read-only integration panel | Next.js | 3000 | VEXReach API, through its own read-only proxy |
 | [`relay-web/`](relay-web/README.md) | Private Relay launch and scroll experience | Next.js | 3001 | Prometheus (optional) |
 | [`relay-site/`](relay-site/) | Private Relay static page | Vite | 5173 | — |
 | [`relay-launch/`](relay-launch/README.md) | Private Relay scroll-driven launch page | Vite | 5173 | — |
@@ -34,11 +34,11 @@ Each app is its own Vercel project, imported from this repository.
 | Project | Variables |
 |---------|-----------|
 | `vexreach-console` | **`VEXREACH_CONSOLE_ACCESS_KEY`** = a long random key (16+ characters, e.g. `openssl rand -base64 32`); without it the deployed console stays locked. `VEXREACH_API_BASE_URL` = the public API URL, e.g. `https://<api>.up.railway.app`; `VEXREACH_API_TOKEN` = a viewer-role key (needed only when the API has auth enabled). Keep `VEXREACH_CONSOLE_ENABLE_WRITES` unset unless everyone who has the key may start scans. If you add a custom domain, list it in `VEXREACH_CONSOLE_ALLOWED_HOSTS`. The `*.vercel.app` deployment hostnames are allowed automatically. |
-| `vexreach-web` | `NEXT_PUBLIC_USE_MOCKS=true` for preview, or `false` plus `NEXT_PUBLIC_API_URL` for the live portal API |
+| `vexreach-web` | `VEXREACH_API_BASE_URL`, `VEXREACH_API_TOKEN` (viewer); optional `NEXT_PUBLIC_VEXREACH_*` links |
 | `relay-web` | optional `RELAY_PROMETHEUS_URL`; optional `NEXT_PUBLIC_PROTOCOL_*` and `NEXT_PUBLIC_RELAY_API_BASE_URL` (build-time, public) |
 
-The operator console calls VEXReach server-to-server. The Dayzero portal calls its configured
-API from the browser in live mode, so allow the exact Vercel origin in that API's CORS policy.
+The API calls are made server-to-server from Vercel, so the API needs no CORS entry for these
+apps.
 
 Other deployment wiring for these apps lives outside this folder:
 
