@@ -113,14 +113,14 @@
     {
       "id": "vexreach-web",
       "name": "VEXReach web UI",
-      "purpose": "Next.js Dayzero student-to-team portal with a Proof of Work profile demo, typed mock data, and an optional live portal API.",
+      "purpose": "Next.js front end. Runs in simulated mode on its own; shows live data when pointed at vexreach-api through a read-only same-origin proxy at /api/vexreach.",
       "railway_service_name": "vexreach-web",
       "language": "Node 24 / Next.js",
       "build": {
         "root_directory": "/frontend/vexreach-web",
         "builder": "Dockerfile",
         "dockerfile": "Dockerfile",
-        "notes": "NEXT_PUBLIC_USE_MOCKS and NEXT_PUBLIC_API_URL are baked in at build time. Keep mocks enabled for the demo or point the app to a CORS-enabled portal API."
+        "notes": "NEXT_PUBLIC_* values are baked in at build time: set them before the first build and rebuild after changing them."
       },
       "runtime": {
         "listen_port": 3000,
@@ -128,20 +128,22 @@
         "public_access": true,
         "runs_as": "non-root (CI asserts uid 10001)",
         "health_endpoints": { "/": "200 when healthy (also the container HEALTHCHECK)" },
-        "pages": ["/", "/p/you"]
+        "pages": ["/", "/docs"]
       },
       "volumes": [],
       "environment": [
-        { "name": "NEXT_PUBLIC_USE_MOCKS", "required": false, "secret": false, "scope": "build", "value": "true", "description": "Keep true for the standalone demo; set false to use the live portal API." },
-        { "name": "NEXT_PUBLIC_API_URL", "required": false, "secret": false, "scope": "build", "value": "https://<portal-api-origin>", "description": "Public API origin used by the browser when mocks are disabled; the API must allow this frontend origin through CORS." }
+        { "name": "VEXREACH_API_BASE_URL", "required": false, "secret": false, "scope": "runtime", "value": "https://<vexreach-api-domain>", "description": "Server-side only, never sent to the browser. Leave empty for simulated mode. On Railway you can use the API's private network address instead of its public one." },
+        { "name": "VEXREACH_API_TOKEN", "required": false, "secret": true, "scope": "runtime", "value": "<viewer-token>", "description": "Server-side only. Use a viewer-role token from VEXREACH_API_KEYS. Never prefix it with NEXT_PUBLIC_ and never give it an admin token." },
+        { "name": "NEXT_PUBLIC_VEXREACH_GITHUB_URL", "required": false, "secret": false, "scope": "build", "value": "https://github.com/adityasystems99/VEXREACH", "description": "Link shown in the UI." },
+        { "name": "NEXT_PUBLIC_VEXREACH_CONTRIBUTE_URL", "required": false, "secret": false, "scope": "build", "value": "", "description": "Contribute link; empty hides it." },
+        { "name": "NEXT_PUBLIC_VEXREACH_DOCS_URL", "required": false, "secret": false, "scope": "build", "value": "/docs", "description": "Documentation link." },
+        { "name": "NEXT_PUBLIC_VEXREACH_API_BASE_URL", "required": false, "secret": false, "scope": "runtime", "value": "", "description": "Legacy fallback read by the proxy when VEXREACH_API_BASE_URL is unset. Prefer VEXREACH_API_BASE_URL." }
       ],
       "verify": [
-        "GET / returns 200 and renders the Dayzero student-to-team landing page",
-        "GET /p/you renders the shareable Proof of Work profile in mock mode",
-        "The profile filters and registration form work in mock mode",
-        "When mocks are disabled, the browser uses the configured portal API origin"
+        "GET / returns 200 and renders the landing page",
+        "With the API variables set, the Live API section reports the API's own health instead of simulated data"
       ],
-      "status": "IMPLEMENTED AND VERIFIED locally in mock mode; Railway/Vercel deployment pending",
+      "status": "IMPLEMENTED - LIVE VERIFICATION PENDING (image is built and health-checked in CI; not deployed on Railway)",
       "limitations": []
     },
     {

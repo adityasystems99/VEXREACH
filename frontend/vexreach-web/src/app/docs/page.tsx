@@ -1,83 +1,95 @@
+import { ArrowLeft, BookOpen, GitBranch, Terminal } from "lucide-react";
 import Link from "next/link";
+import { Navbar } from "@/components/ui/Navbar";
 
-const endpoints = [
-  ["GET", "/api/profile/:handle", "Profile details and shipped-work summary"],
-  ["GET", "/api/work?category=:filter", "Proof of Work cards for the selected category"],
-  ["GET", "/api/testimonials", "Student and team testimonials"],
-  ["POST", "/api/register", "Student or hiring-team registration"],
-];
-
-export default function PortalDocsPage() {
+export default function VEXReachDocsPage() {
   return (
-    <main className="portal-shell docs-shell">
-      <header className="site-header">
-        <Link className="brand" href="/" aria-label="Dayzero home">
-          <span className="brand-mark"><span /><span /><span /></span>
-          <span className="brand-name">dayzero<span>.</span></span>
+    <div className="min-h-screen bg-graphite text-signal-ice">
+      <Navbar />
+      <main className="mx-auto max-w-4xl px-4 pb-24 pt-12 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-signal-blue hover:text-signal-ice"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to VEXReach Experience
         </Link>
-        <nav className="site-nav" aria-label="Main navigation">
-          <Link href="/">Home</Link>
-          <a href="https://github.com/adityasystems99/VEXREACH">Repository</a>
-        </nav>
-      </header>
 
-      <div className="page-width docs-content">
-        <p className="eyebrow">PORTAL GUIDE</p>
-        <h1>Connect the Proof of Work portal.</h1>
-        <p className="docs-lede">
-          The portal runs with local demo data by default. Configure a compatible API when you
-          are ready to use live profiles, projects, testimonials, and registration.
-        </p>
-
-        <section className="docs-card">
-          <h2>Run the demo</h2>
-          <p>From the repository root, start the existing Next.js app with its mock mode enabled:</p>
-          <pre><code>{`cd frontend/vexreach-web
-npm ci
-npm run dev`}</code></pre>
-          <p>
-            Visit <code>http://localhost:3000</code>. Mock registration is only a preview and does
-            not save submitted contact details.
-          </p>
-        </section>
-
-        <section className="docs-card">
-          <h2>Connect a live API</h2>
-          <p>
-            Set <code>NEXT_PUBLIC_USE_MOCKS=false</code> and <code>NEXT_PUBLIC_API_URL</code> in
-            the Vercel project or local <code>.env.local</code>. The API origin is public browser
-            configuration; do not put credentials in <code>NEXT_PUBLIC_*</code> variables.
-          </p>
-          <div className="docs-endpoints">
-            {endpoints.map(([method, path, description]) => (
-              <div className="docs-endpoint" key={path}>
-                <span className="docs-method">{method}</span>
-                <code>{path}</code>
-                <span>{description}</span>
-              </div>
-            ))}
+        <header className="mt-8 border-b border-slate-800 pb-8">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-signal-blue">
+            <BookOpen className="h-4 w-4" />
+            <span>Documentation &amp; Integration Guide</span>
           </div>
-          <p>
-            Allow the exact deployed frontend origin in the API&apos;s CORS policy, including
-            <code> GET</code>, <code>POST</code>, <code>OPTIONS</code>, and the
-            <code> Content-Type</code> header. Validate and rate-limit registration server-side.
+          <h1 className="mt-3 font-serif text-4xl sm:text-5xl text-signal-ice">
+            VEXReach Technical Reference
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed text-slate-300">
+            Configure repository URLs, CLI workflows, REST API integration, and security boundaries cleanly without assuming external cluster access.
           </p>
-        </section>
+        </header>
 
-        <section className="docs-card">
-          <h2>Deploy with Vercel</h2>
-          <ol>
-            <li>Keep the project root directory set to <code>frontend/vexreach-web</code>.</li>
-            <li>Use the detected Next.js build command, <code>npm run build</code>.</li>
-            <li>Use mock mode for a standalone preview, or configure the live API and CORS before redeploying.</li>
-            <li>Check the home page, <code>/p/you</code>, project filters, and registration flow.</li>
-          </ol>
-          <p>
-            See the app <Link href="https://github.com/adityasystems99/VEXREACH/blob/master/frontend/vexreach-web/README.md">README</Link> for
-            environment examples and the full API contract.
-          </p>
+        <section className="mt-10 space-y-6">
+          <article className="border border-slate-800 bg-navy-950/75 p-6">
+            <div className="flex items-center gap-2 font-mono text-xs text-signal-blue">
+              <Terminal className="h-4 w-4" />
+              <span>1. Backend REST API Integration</span>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Launch VEXReach&apos;s modular backend server and point{" "}
+              <code className="font-mono text-xs text-signal-blue">
+                NEXT_PUBLIC_VEXREACH_API_BASE_URL
+              </code>{" "}
+              at your FastAPI host (defaults to{" "}
+              <code className="font-mono text-xs text-signal-ice">
+                http://127.0.0.1:8000
+              </code>{" "}
+              in local development):
+            </p>
+            <pre className="mt-4 overflow-x-auto border border-slate-800 bg-graphite p-4 font-mono text-xs text-slate-200">
+{`# Terminal 1 — Start VEXReach FastAPI Backend
+.\\.venv\\Scripts\\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Start VEXReach Web Frontend
+cd frontend/vexreach-web
+npm run dev`}
+            </pre>
+          </article>
+
+          <article className="border border-slate-800 bg-navy-950/75 p-6">
+            <div className="font-mono text-xs text-signal-blue">
+              2. Non-Conflated Security Principles
+            </div>
+            <ul className="mt-3 space-y-2 text-sm text-slate-300">
+              <li>• Package presence in an SBOM never implies runtime execution reachability.</li>
+              <li>• Static call-graph paths identify candidate exposure, never guaranteed practical exploitability.</li>
+              <li>• Absence of runtime observations never triggers `not_affected` OpenVEX verdicts.</li>
+              <li>• LLM outputs are quarantined candidate proposals validated deterministically against dependency ASTs.</li>
+            </ul>
+          </article>
+
+          <article id="contributing" className="border border-slate-800 bg-navy-950/75 p-6">
+            <div className="flex items-center gap-2 font-mono text-xs text-signal-blue">
+              <GitBranch className="h-4 w-4" />
+              <span>3. Contributing &amp; External URL Configuration</span>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Repository, contribution guide, and external documentation links are driven strictly by{" "}
+              <code className="font-mono text-xs text-signal-ice">
+                NEXT_PUBLIC_VEXREACH_GITHUB_URL
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs text-signal-ice">
+                NEXT_PUBLIC_VEXREACH_CONTRIBUTE_URL
+              </code>
+              , and{" "}
+              <code className="font-mono text-xs text-signal-ice">
+                NEXT_PUBLIC_VEXREACH_DOCS_URL
+              </code>{" "}
+              in <code className="font-mono text-xs">frontend/vexreach-web/.env.example</code>. See repository <code className="font-mono text-xs">CONTRIBUTING.md</code> and <code className="font-mono text-xs">docs/api/API_GUIDE.md</code>.
+            </p>
+          </article>
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

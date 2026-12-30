@@ -44,9 +44,9 @@ The figure logic is in `src/lib/assessment.ts` (pure functions, unit-tested with
 
 The overview page uses the same dark "neural" theme as the sign-in page.
 
-- **Status chips** for backend, readiness and integrations. A particle brain in the hero
-  follows backend health: violet when ready, amber when degraded, a scattered rose cloud when
-  the backend can't be reached.
+- **Status chips** for backend, readiness and integrations. An original Canvas2D rocket
+  constellation visual in the hero pairs a violet human marker with a small health indicator:
+  violet when ready, amber when degraded, rose when the backend can't be reached.
 - **Key figures**: number of assessments (and how many started in the last 7 days), the
   latest assessment, the vulnerability matches of the latest completed scan with a trend of
   the last 12 completed scans, and the share of complete SBOMs. Failed and partial scans are
@@ -135,12 +135,13 @@ With `VEXREACH_CONSOLE_ACCESS_KEY` set, every page except `/login` and `/livez` 
 - There are no user accounts: everyone shares one key, and the backend still sees only the
   console's viewer (and, with writes on, operator) token.
 
-The sign-in page draws a particle brain, a drifting constellation network and orbit rings with
-three.js (the dashboard uses a lighter version of the same scene). The scene is decorative and
-makes no requests. three.js loads only on `/login` and `/`, after first paint. The scene renders
-a single still frame under `prefers-reduced-motion` and falls back to a CSS backdrop without
-WebGL. The brain parts around the pointer, and the scene tilts with it (or with
-device tilt on phones). Typing fires synapse pulses, and a wrong key flashes the brain rose.
+The sign-in and assessment pages draw a particle brain, a drifting constellation network and
+orbit rings with three.js. The dashboard's original rocket constellation is a separate Canvas2D
+illustration. Both are decorative and make no requests; the dashboard canvas caps device pixel
+ratio at 2, pauses outside its visible area, and draws one still frame under
+`prefers-reduced-motion`. The sign-in and assessment scene falls back to a CSS backdrop without
+WebGL. On the sign-in page, the brain parts around the pointer, and the scene tilts with it (or
+with device tilt on phones). Typing fires synapse pulses, and a wrong key flashes the brain rose.
 
 With `next start` on `127.0.0.1`, Next.js rewrites middleware redirects to `localhost`. Open the
 console at `http://localhost:3002` so the session cookie stays on one host. Real hostnames
