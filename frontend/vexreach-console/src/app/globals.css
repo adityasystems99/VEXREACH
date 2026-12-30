@@ -324,6 +324,92 @@ html {
   pointer-events: none;
 }
 
+.vx-rocket-scene {
+  --vx-rocket-accent: #c4a5ff;
+  --vx-rocket-soft: #a77bf3;
+  --vx-rocket-cyan: #67e8f9;
+  --vx-rocket-warn: #f5b971;
+  --vx-rocket-offline: #fb7185;
+  --vx-rocket-mesh: rgba(207, 199, 218, 0.22);
+  --vx-rocket-core: #f4effa;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-height: 15rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 71% 75%, rgba(103, 232, 249, 0.08), transparent 44%),
+    radial-gradient(ellipse at 56% 61%, rgba(196, 165, 255, 0.17), transparent 48%),
+    linear-gradient(rgba(196, 165, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 165, 255, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 32px 32px, 32px 32px;
+  pointer-events: none;
+}
+.vx-rocket-scene[data-theme="light"] {
+  --vx-rocket-accent: #a855f7;
+  --vx-rocket-soft: #c084fc;
+  --vx-rocket-cyan: #22d3ee;
+  --vx-rocket-warn: #b45309;
+  --vx-rocket-offline: #be123c;
+  --vx-rocket-mesh: rgba(148, 163, 184, 0.42);
+  --vx-rocket-core: #4c1d75;
+  background:
+    radial-gradient(ellipse at 74% 77%, rgba(34, 211, 238, 0.12), transparent 42%),
+    radial-gradient(ellipse at 57% 62%, rgba(168, 85, 247, 0.14), transparent 46%),
+    linear-gradient(#f1eff7 1px, transparent 1px),
+    linear-gradient(90deg, #f1eff7 1px, transparent 1px),
+    #fdfaff;
+  background-size: auto, auto, 32px 32px, 32px 32px, auto;
+}
+.vx-rocket-scene canvas,
+.vx-rocket-fallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.vx-rocket-fallback {
+  opacity: 0;
+}
+.vx-rocket-scene[data-fallback="true"] .vx-rocket-fallback {
+  opacity: 1;
+}
+.vx-rocket-scene[data-fallback="true"] canvas {
+  display: none;
+}
+.vx-rocket-fallback__mesh {
+  fill: none;
+  stroke: var(--vx-rocket-mesh);
+  stroke-width: 1;
+}
+.vx-rocket-fallback__nodes {
+  fill: var(--vx-rocket-accent);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vx-rocket-accent) 60%, transparent));
+}
+.vx-rocket-fallback__nodes circle:nth-child(3n) {
+  fill: var(--vx-rocket-cyan);
+}
+.vx-rocket-fallback__nodes .vx-rocket-fallback__you {
+  fill: none;
+  stroke: var(--vx-rocket-accent);
+  stroke-width: 3;
+}
+.vx-rocket-fallback__spiral {
+  fill: none;
+  stroke: var(--vx-rocket-soft);
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+.vx-rocket-fallback__label {
+  fill: var(--vx-rocket-core);
+  font: 700 11px Inter, system-ui, sans-serif;
+  letter-spacing: 2px;
+}
+
 .vx-header {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(12, 10, 16, 0.72);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import NeuralScene from "@/components/neural/NeuralScene";
+import HumanIntelligenceRocket from "@/components/neural/HumanIntelligenceRocket";
 import type { NeuralMood } from "@/components/neural/scene";
 import { ApiError, Card, Empty, Pager, Pill, StatusIcon, td, th, type Tone } from "@/components/ui";
 import { apiGet, redactPaths, writesEnabled, type ApiResult } from "@/lib/backend";
@@ -126,8 +126,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
 
   return (
     <>
-      <NeuralScene variant="dashboard" anchorId={CORE_ID} mood={mood} />
-
       <div className="space-y-6">
         {/* ------------------------------------------------------------------ hero */}
         {/* Grid items get min-w-0 throughout: by default a grid column cannot shrink below its
@@ -178,8 +176,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
           </div>
 
           <div className="relative min-w-0 lg:col-span-5">
-            {/* The WebGL brain is drawn into this box; it mirrors the backend state in the chips. */}
-            <div id={CORE_ID} className="h-60 sm:h-72 lg:h-[22rem]" aria-hidden="true" />
+            <div id={CORE_ID} className="h-60 sm:h-72 lg:h-[22rem]" aria-hidden="true">
+              <HumanIntelligenceRocket mood={mood} />
+            </div>
             <p className="vx-rise mt-1 flex items-center justify-center gap-2 text-[11px] text-mist-500" style={rise(400)}>
               <StatusIcon tone={core.tone} />
               Neural core · {core.text}
