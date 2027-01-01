@@ -108,7 +108,7 @@ export function ArchitectureSection() {
               <text x="650" y="42" fill="#F59E0B" fontSize="9.5" fontFamily="monospace">MODE C // KUBERNETES OPERATOR</text>
               <text x="650" y="66" fill="#F8FAFC" fontSize="11.5" fontFamily="sans-serif">VulnerabilityAssessment CRD (v1alpha1)</text>
               <text x="650" y="88" fill="#94A3B8" fontSize="9.5" fontFamily="monospace">Go controller + Namespace Role/Job</text>
-              <text x="650" y="114" fill="#F59E0B" fontSize="9" fontFamily="monospace">Cluster loop tested in K8s / Kind CI</text>
+              <text x="650" y="114" fill="#F59E0B" fontSize="9" fontFamily="monospace">Planner unit-tested · no in-cluster CI run</text>
             </svg>
           </div>
 

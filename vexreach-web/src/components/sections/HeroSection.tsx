@@ -54,7 +54,7 @@ export function HeroSection() {
                 href="#integration"
                 className="inline-flex items-center gap-2 border border-slate-800 px-4 py-3 font-mono text-xs uppercase tracking-[0.16em] text-slate-300 transition hover:border-signal-amber/60 hover:text-amber-200"
               >
-                <span>Inspect Local API</span>
+                <span>Inspect Live API</span>
               </a>
             </div>
           </div>

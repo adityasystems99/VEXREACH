@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   probeVexReachBackend,
   type BackendHealthStatus,
+  type BackendReadiness,
   type LiveAssessmentSummary,
   type LiveIntegrationItem,
+  type LivePolicySummary,
   type LiveVulnerabilityItem,
 } from "@/lib/vexreach-api";
 
@@ -20,6 +22,8 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
   const [assessments, setAssessments] = useState<LiveAssessmentSummary[]>([]);
   const [integrations, setIntegrations] = useState<LiveIntegrationItem[]>([]);
   const [findings, setFindings] = useState<LiveVulnerabilityItem[]>([]);
+  const [readiness, setReadiness] = useState<BackendReadiness | null>(null);
+  const [policy, setPolicy] = useState<LivePolicySummary | null>(null);
 
   const runProbe = useCallback(async () => {
     setLoading(true);
@@ -28,6 +32,8 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
     setAssessments(data.assessments);
     setIntegrations(data.integrations);
     setFindings(data.sampleFindings);
+    setReadiness(data.readiness);
+    setPolicy(data.policy);
     onStatusChange?.(data.health.connected);
     setLoading(false);
   }, [onStatusChange]);
@@ -46,7 +52,7 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="font-mono text-xs uppercase tracking-[0.2em] text-signal-blue">
-              Localhost Frontend -&gt; FastAPI v1 Integration
+              Web Frontend -&gt; Same-Origin Read-Only Proxy -&gt; FastAPI v1
             </div>
             <h2 className="mt-3 font-serif text-4xl sm:text-5xl font-normal text-signal-ice">
               Separated API Adapter &amp; Live Telemetry
@@ -83,8 +89,33 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
                   {health?.connected
                     ? `GET /healthz -> OK · Core v${health.version} · API ${health.apiVersion}${health.errorDetail ? ` · ${health.errorDetail}` : ""}`
                     : health?.errorDetail ??
-                      "Set VEXREACH_API_BASE_URL=http://127.0.0.1:8000 in .env.local and start uvicorn apps.api.main:app."}
+                      "No backend is configured for this deployment (VEXREACH_API_BASE_URL is unset). The interactive demos on this page run on a bundled, clearly labelled simulated corpus."}
                 </div>
+                {health?.connected && readiness && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] uppercase tracking-wider">
+                    <span
+                      className={`border px-2 py-0.5 ${
+                        readiness.status === "ready"
+                          ? "border-signal-emerald/45 text-emerald-300"
+                          : "border-signal-amber/45 text-amber-200"
+                      }`}
+                    >
+                      /readyz: {readiness.status}
+                    </span>
+                    {Object.entries(readiness.checks).map(([name, ok]) => (
+                      <span
+                        key={name}
+                        className={`border px-2 py-0.5 ${
+                          ok
+                            ? "border-slate-700 text-slate-300"
+                            : "border-signal-amber/45 text-amber-200"
+                        }`}
+                      >
+                        {name}: {ok ? "ok" : "failing"}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -121,7 +152,7 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
                           item.configured ? "text-emerald-300" : "text-amber-300"
                         }
                       >
-                        {item.configured ? "CONFIGURED" : "HOST BINARY MISSING"}
+                        {item.configured ? "CONFIGURED" : "NOT CONFIGURED ON HOST"}
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-slate-400">{item.permission_boundary}</p>
@@ -186,13 +217,38 @@ export function LiveIntegrationPanel({ onStatusChange }: LiveIntegrationPanelPro
                           ))}
                         </div>
                       )}
+
+                      {policy && (
+                        <div className="border border-slate-800 bg-navy-950 p-3 font-mono text-[11px]">
+                          <div className="mb-2 uppercase text-slate-400">
+                            OpenVEX policy evaluation (`/policy-evaluation`) · {policy.assessment_id}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {Object.entries(policy.status_counts).map(([status, count]) => (
+                              <span
+                                key={status}
+                                className="border border-slate-700 px-2 py-0.5 text-signal-ice"
+                              >
+                                {status}: {count}
+                              </span>
+                            ))}
+                            {Object.keys(policy.status_counts).length === 0 && (
+                              <span className="text-slate-400">no statements emitted</span>
+                            )}
+                          </div>
+                          <div className="mt-2 text-slate-400">
+                            decisions: {policy.decisions_count} · warnings: {policy.warnings_count} · OpenVEX schema valid:{" "}
+                            {policy.schema_valid ? "yes" : "no"}
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
               ) : (
                 <div className="mt-3 border border-slate-800 bg-navy-950/75 p-4 font-mono text-xs text-slate-300 leading-relaxed">
                   <p>
-                    Start the local FastAPI backend in another shell (`python -m uvicorn apps.api.main:app --port 8000`) and click <strong>Re-probe Backend API</strong> to inspect real `/healthz`, `/api/v1/integrations`, and `/api/v1/assessments` records directly here.
+                    When a backend is connected, this panel reads real <code>/healthz</code>, <code>/readyz</code>, <code>/api/v1/integrations</code>, <code>/api/v1/assessments</code> and the latest assessment&apos;s <code>/vulnerabilities</code> and <code>/policy-evaluation</code> records through a read-only, allow-listed proxy. Until then the registry on the left is a labelled simulated snapshot.
                   </p>
                 </div>
               )}

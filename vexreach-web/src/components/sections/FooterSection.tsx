@@ -94,7 +94,7 @@ export function FooterSection() {
             <span>VEXReach Vulnerability Intelligence Platform · Apache-2.0</span>
           </div>
           <div>
-            Configurable URLs via NEXT_PUBLIC_VEXREACH_* · Reachability != Exploitability
+            Fail-closed OpenVEX 0.2.0 · Reachability != Exploitability
           </div>
         </div>
       </footer>
