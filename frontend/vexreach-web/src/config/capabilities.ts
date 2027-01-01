@@ -74,7 +74,7 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     subtitle: "Pre-Upgrade Advisory Projection & Impacted Call Sites",
     summary:
       "Evaluates candidate package version upgrades against OSV affected/fixed boundaries, identifies application call sites referencing the dependency, and gates verification pending isolated tests.",
-    artifacts: ["WhatIfSimulationReport (/simulate)"],
+    artifacts: ["POST /api/v1/assessments/{id}/simulate → WhatIfSimulationReport"],
     boundaryNote: "Emits `pending_isolated_test_verification`; isolated CI test suite runs confirm runtime compatibility.",
     maturity: "requires_external_collector",
   },
@@ -85,7 +85,10 @@ export const ENGINE_CAPABILITIES: readonly EngineCapability[] = [
     subtitle: "Drift Detection & Selective Engine Invalidation",
     summary:
       "Monitors source snapshot SHA-256 changes, SBOM package bumps, newly published advisories, and runtime observations to identify affected CVEs and minimal engines requiring re-execution.",
-    artifacts: ["ContinuousReassessmentPlan (/reassess-plan, /webhooks/ci)"],
+    artifacts: [
+      "POST /api/v1/assessments/{id}/reassess-plan → ContinuousReassessmentPlan",
+      "POST /api/v1/webhooks/ci",
+    ],
     boundaryNote: "Reassessment planner implemented; live cluster-wide webhook loops require CI/CD & K8s integration.",
     maturity: "requires_external_collector",
   },

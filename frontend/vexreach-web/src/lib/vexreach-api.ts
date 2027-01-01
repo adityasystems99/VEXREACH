@@ -45,6 +45,23 @@ export interface LiveVulnerabilityItem {
   readonly openvex_status: string | null;
 }
 
+/** GET /readyz body (200 ready, 503 degraded). */
+export interface BackendReadiness {
+  readonly status: string;
+  readonly storage_writable: boolean;
+  readonly output_dir_accessible: boolean;
+  readonly checks: Readonly<Record<string, boolean>>;
+}
+
+/** The fields of GET /api/v1/assessments/{id}/policy-evaluation the page shows. */
+export interface LivePolicySummary {
+  readonly assessment_id: string;
+  readonly schema_valid: boolean;
+  readonly status_counts: Readonly<Record<string, number>>;
+  readonly decisions_count: number;
+  readonly warnings_count: number;
+}
+
 export const SIMULATED_INTEGRATION_FALLBACK: readonly LiveIntegrationItem[] = [
   {
     integration_id: "trivy",
@@ -96,6 +113,8 @@ function standalone(baseUrl: string | null, errorDetail?: string) {
     assessments: [] as LiveAssessmentSummary[],
     integrations: [...SIMULATED_INTEGRATION_FALLBACK],
     sampleFindings: [] as LiveVulnerabilityItem[],
+    readiness: null as BackendReadiness | null,
+    policy: null as LivePolicySummary | null,
   };
 }
 
@@ -104,6 +123,8 @@ export async function probeVexReachBackend(): Promise<{
   assessments: LiveAssessmentSummary[];
   integrations: LiveIntegrationItem[];
   sampleFindings: LiveVulnerabilityItem[];
+  readiness: BackendReadiness | null;
+  policy: LivePolicySummary | null;
 }> {
   let baseUrl: string | null = SITE_CONFIG.apiBaseUrl;
   try {
@@ -120,7 +141,7 @@ export async function probeVexReachBackend(): Promise<{
       return standalone(
         baseUrl,
         healthRes.status === 502
-          ? `Backend configured at ${baseUrl ?? "VEXREACH_API_BASE_URL"} but unreachable; is uvicorn running?`
+          ? `Backend configured at ${baseUrl ?? "VEXREACH_API_BASE_URL"} but unreachable from the web server.`
           : `HTTP ${healthRes.status} from /healthz`,
       );
     }
@@ -130,10 +151,21 @@ export async function probeVexReachBackend(): Promise<{
       api_version: string;
     };
 
-    const [assessRes, integRes] = await Promise.all([
+    const [assessRes, integRes, readyRes] = await Promise.all([
       fetch(`${PROXY}/api/v1/assessments?limit=5`, { cache: "no-store" }),
       fetch(`${PROXY}/api/v1/integrations`, { cache: "no-store" }),
+      // 200 = ready, 503 = degraded; both carry the same JSON body.
+      fetch(`${PROXY}/readyz`, { cache: "no-store" }),
     ]);
+
+    let readiness: BackendReadiness | null = null;
+    if (readyRes.status === 200 || readyRes.status === 503) {
+      try {
+        readiness = (await readyRes.json()) as BackendReadiness;
+      } catch {
+        readiness = null;
+      }
+    }
 
     const assessmentsData = assessRes.ok
       ? ((await assessRes.json()) as { items?: LiveAssessmentSummary[] }).items ?? []
@@ -143,20 +175,42 @@ export async function probeVexReachBackend(): Promise<{
       : [...SIMULATED_INTEGRATION_FALLBACK];
 
     let sampleFindings: LiveVulnerabilityItem[] = [];
+    let policy: LivePolicySummary | null = null;
     if (assessmentsData.length > 0) {
-      const fRes = await fetch(
-        `${PROXY}/api/v1/assessments/${encodeURIComponent(assessmentsData[0].assessment_id)}/vulnerabilities?limit=6`,
-        { cache: "no-store" },
-      );
+      const latest = encodeURIComponent(assessmentsData[0].assessment_id);
+      const [fRes, pRes] = await Promise.all([
+        fetch(`${PROXY}/api/v1/assessments/${latest}/vulnerabilities?limit=6`, {
+          cache: "no-store",
+        }),
+        fetch(`${PROXY}/api/v1/assessments/${latest}/policy-evaluation`, {
+          cache: "no-store",
+        }),
+      ]);
       if (fRes.ok) {
         sampleFindings =
           ((await fRes.json()) as { items?: LiveVulnerabilityItem[] }).items ?? [];
+      }
+      // 404 = no OpenVEX report emitted for this assessment yet; show nothing rather than guess.
+      if (pRes.ok) {
+        const p = (await pRes.json()) as {
+          schema_valid?: boolean;
+          status_counts?: Record<string, number>;
+          decisions?: unknown[];
+          warnings?: unknown[];
+        };
+        policy = {
+          assessment_id: assessmentsData[0].assessment_id,
+          schema_valid: Boolean(p.schema_valid),
+          status_counts: p.status_counts ?? {},
+          decisions_count: p.decisions?.length ?? 0,
+          warnings_count: p.warnings?.length ?? 0,
+        };
       }
     }
 
     const authNote =
       assessRes.status === 401 || assessRes.status === 403
-        ? "Backend requires an API token: set VEXREACH_API_TOKEN (server-side) in .env.local."
+        ? "Backend requires an API token: set VEXREACH_API_TOKEN (server-side, viewer role) on the web deployment."
         : undefined;
 
     return {
@@ -171,6 +225,8 @@ export async function probeVexReachBackend(): Promise<{
       assessments: assessmentsData,
       integrations: integrationsData,
       sampleFindings,
+      readiness,
+      policy,
     };
   } catch (err) {
     return standalone(

@@ -14,9 +14,11 @@ export const dynamic = "force-dynamic";
 const ID = "[A-Za-z0-9][A-Za-z0-9._:-]{0,127}";
 const ALLOWED_PATHS: readonly RegExp[] = [
   /^healthz$/,
+  /^readyz$/,
   /^api\/v1\/integrations$/,
   /^api\/v1\/assessments$/,
   new RegExp(`^api/v1/assessments/${ID}/vulnerabilities$`),
+  new RegExp(`^api/v1/assessments/${ID}/policy-evaluation$`),
 ];
 const ALLOWED_QUERY = new Set(["limit", "offset"]);
 const MAX_BODY_BYTES = 2_000_000;
